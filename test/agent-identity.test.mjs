@@ -167,6 +167,15 @@ test('unconfigured OMP uses the animated built-in artwork and explicit overrides
   )
 })
 
+test('Claude Code uses the animated built-in artwork and is named Claude Code', () => {
+  const image = resolveAgentImage('claude', {})
+  assert.equal(
+    image.key,
+    'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp'
+  )
+  assert.equal(image.text, 'Claude Code')
+})
+
 test('a rejected override falls through to the next source', () => {
   // A file path or a non-image URL would be sent to Discord as-is and rejected,
   // so it is ignored rather than published.

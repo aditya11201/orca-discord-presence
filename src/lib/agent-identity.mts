@@ -223,15 +223,15 @@ export function readAgentIdentities(
  * is checked to respond with an image content type before being shipped here;
  * Discord proxies each one once and caches it, so publishing costs no request.
  *
- * `omp` uses this repository's transparent animated artwork; `agentImages` can
- * still override it.
+ * `omp` and `claude` use this repository's transparent animated artwork;
+ * `agentImages` can still override them.
  */
 export const DEFAULT_AGENT_IMAGE_SOURCES: Readonly<Record<string, string>> = Object.freeze({
   omp: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/omp-tetris-transparent.webp',
   opencode: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
   // Orca's second OpenCode runtime; same product, same artwork.
   opencode2: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
-  claude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/claude.webp',
+  claude: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp',
   openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png'
 })
 
@@ -240,7 +240,7 @@ const AGENT_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   omp: 'Oh My Pi (OMP)',
   opencode: 'OpenCode',
   opencode2: 'OpenCode 2',
-  claude: 'Claude',
+  claude: 'Claude Code',
   openclaude: 'OpenClaude'
 })
 

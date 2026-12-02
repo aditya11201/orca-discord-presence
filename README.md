@@ -268,7 +268,7 @@ agents ship with artwork, all verified to answer with an image content type:
 | Agent | Default artwork |
 | --- | --- |
 | `opencode` · `opencode2` | `raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp` |
-| `claude` | `raw.githubusercontent.com/stablyai/orca/main/resources/claude.webp` |
+| `claude` | `https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp` |
 | `openclaude` | `raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png` |
 | `omp` | `https://omp.sh/og-image.png` |
 
