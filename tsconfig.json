@@ -17,7 +17,6 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
 
-    "declaration": true,
     "sourceMap": true,
     "skipLibCheck": true
   },

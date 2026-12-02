@@ -1,27 +1,13 @@
 /**
- * Which agent runs in which pane.
- *
- * Orca's plugin events are a deliberately bounded four-field projection
- * (`worktreeId`, `paneKey`, `state`, `receivedAt`) and drop agent identity, so
- * the event stream cannot answer "which agent is this?". The host does persist
- * it: every hook event writes a row to
- * `<userData>/agent-hooks/last-status.json`, keyed by pane key, carrying the
- * agent id in `payload.agentType` with `source` and `agentPresence.agent` as
- * fallbacks. That file is the identity source this module reads.
- *
- * Reading it is a local file read, and no capability in Orca's v0 closed set
- * covers "read the host's own state directory" — the worker is plain Node, so
- * it can. That is the fragile part of this feature: the file is a host
- * implementation detail, not a contract. It is read defensively (absent,
- * unreadable, oversized, or reshaped all degrade to "no identity known" rather
- * than to an error), and every path is overridable through `agentStateDir`.
- *
- * Privacy: only agent ids and current-turn OMP intent labels are extracted.
- * Prompts, assistant messages, and tool arguments are never copied or published.
+ * Agent identities come from Orca's internal `agent-hooks/last-status` storage.
+ * Missing or invalid data yields no identity; `agentStateDir` overrides the path.
+ * Only agent IDs and current-turn OMP intent labels are extracted, not prompts,
+ * assistant messages, or tool arguments.
  */
 
-import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
+import { dirname, isAbsolute, join } from 'node:path'
+import { createRequire } from 'node:module'
 import { stripVTControlCharacters } from 'node:util'
 
 /** Directory under userData holding the persisted agent status rows. */
@@ -83,9 +69,8 @@ export type ReadAgentIdentitiesOptions = {
   agentStateDir?: unknown
   maxBytes?: number
   maxEntries?: number
-  readFile?: (path: string) => string
-  exists?: (path: string) => boolean
-  sizeOf?: (path: string) => { size: number }
+  /** Absolute path of the OpenCode session store; defaults to the XDG data dir. */
+  openCodeDbPath?: unknown
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -148,18 +133,84 @@ function readOmpProgress(entry: Record<string, unknown>): string | undefined {
       if (!Number.isFinite(time) || time < startedAt) continue
       const data = asRecord(marker['data'])
       if (typeof data?.['intent'] !== 'string') continue
-      const label = stripVTControlCharacters(data['intent'])
-        .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim()
-      if (label) {
-        const characters = Array.from(label)
-        return characters.length > 64 ? `${characters.slice(0, 61).join('')}...` : label
-      }
+      const label = sanitizeProgress(data['intent'])
+      if (label) return label
     }
   } catch {
     // A missing, rotating, or unreadable transcript must not stop presence updates.
   } finally {
     if (fd !== undefined) closeSync(fd)
   }
+  return undefined
+}
+
+const CONTROL_CHAR_RE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f]', 'g')
+
+/** Strip control characters and clamp to Discord's 64-character field limit. */
+function sanitizeProgress(value: string): string | undefined {
+  const label = stripVTControlCharacters(value)
+    .replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim()
+  if (!label) return undefined
+  const characters = Array.from(label)
+  return characters.length > 64 ? `${characters.slice(0, 61).join('')}...` : label
+}
+
+/** OpenCode stores its session parts in a SQLite database under the XDG data dir. */
+function resolveOpenCodeDbPath(override?: unknown, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (typeof override === 'string' && isAbsolute(override.trim())) return override.trim()
+  const home = env['HOME']
+  if (!home) return null
+  const xdg = env['XDG_DATA_HOME']
+  const base = xdg && isAbsolute(xdg) ? xdg : join(home, '.local', 'share')
+  return join(base, 'opencode', 'opencode.db')
+}
+
+/**
+ * OpenCode has no intent transcript; the TUI's per-tool label lives in
+ * `session_part.data.state.metadata.title` while a tool is running.
+ */
+function readOpenCodeProgress(entry: Record<string, unknown>, override?: unknown): string | undefined {
+  if (asRecord(entry['payload'])?.['state'] !== 'working') return undefined
+  const sessionId = firstString(asRecord(entry['providerSession'])?.['id'])
+  if (!sessionId.startsWith('ses_')) return undefined
+  const path = resolveOpenCodeDbPath(override)
+  if (!path) return undefined
+  const startedAt = entry['turnStartedAt']
+  let db: import('node:sqlite').DatabaseSync | undefined
+  try {
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
+    db = new DatabaseSync(path, { readOnly: true })
+    const rows = db.prepare(
+      `SELECT data, time_updated FROM session_part
+       WHERE session_id = ? AND type = 'tool'
+       ORDER BY time_updated DESC, ordinal DESC LIMIT 8`
+    ).all(sessionId)
+    for (const row of rows) {
+      if (typeof row['data'] !== 'string') continue
+      if (typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt > 0 &&
+          typeof row['time_updated'] === 'number' && row['time_updated'] < startedAt) continue
+      const state = asRecord(asRecord(JSON.parse(row['data']))?.['state'])
+      if (state?.['status'] !== 'running') continue
+      const title = asRecord(state['metadata'])?.['title']
+      if (typeof title !== 'string') continue
+      const label = sanitizeProgress(title)
+      if (label) return label
+    }
+  } catch {
+    // A missing or reshaped OpenCode store must not stop presence updates.
+  } finally {
+    db?.close()
+  }
+  return undefined
+}
+
+function readProgress(
+  agent: string,
+  entry: Record<string, unknown>,
+  options: ReadAgentIdentitiesOptions
+): string | undefined {
+  if (agent === 'omp') return readOmpProgress(entry)
+  if (agent === 'opencode' || agent === 'opencode2') return readOpenCodeProgress(entry, options.openCodeDbPath)
   return undefined
 }
 
@@ -178,19 +229,43 @@ export function readAgentIdentities(
   if (!path) {
     return identities
   }
-  const exists = options.exists ?? existsSync
-  const sizeOf = options.sizeOf ?? statSync
   const maxBytes = options.maxBytes ?? AGENT_STATE_MAX_BYTES
   const maxEntries = options.maxEntries ?? AGENT_ENTRY_LIMIT
   try {
-    if (!exists(path)) {
+    const databasePath = join(dirname(path), 'last-status.db')
+    if (statSync(databasePath).size > maxBytes) return identities
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
+    const db = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      const rows = db.prepare("SELECT value FROM rows WHERE substr(key, 1, 5) = 'entry' ORDER BY seq DESC LIMIT ?").all(maxEntries)
+      for (const row of rows) {
+        try {
+          if (typeof row['value'] !== 'string') continue
+          const entry = asRecord(JSON.parse(row['value']))
+          const paneKey = entry?.['paneKey']
+          if (!entry || typeof paneKey !== 'string' || !paneKey || identities.has(paneKey)) continue
+          const agent = readRowAgent(entry)
+          if (!agent) continue
+          const progress = readProgress(agent, entry, options)
+          identities.set(paneKey, {
+            agent, receivedAt: readRowReceivedAt(entry), ...(progress ? { progress } : {})
+          })
+        } catch {
+          // Ignore invalid rows without losing other agents.
+        }
+      }
+      return identities
+    } finally {
+      db.close()
+    }
+  } catch {
+    // Older Orca releases store the same data as JSON.
+  }
+  try {
+    if (statSync(path).size > maxBytes) {
       return identities
     }
-    if (sizeOf(path).size > maxBytes) {
-      return identities
-    }
-    const readFile = options.readFile ?? ((file: string) => readFileSync(file, 'utf8'))
-    const parsed: unknown = JSON.parse(readFile(path))
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
     const entries = asRecord(asRecord(parsed)?.['entries'])
     if (!entries) {
       return identities
@@ -207,7 +282,7 @@ export function readAgentIdentities(
       if (!agent) {
         continue
       }
-      const progress = agent === 'omp' ? readOmpProgress(entry) : undefined
+      const progress = readProgress(agent, entry, options)
       identities.set(paneKey, {
         agent, receivedAt: readRowReceivedAt(entry), ...(progress ? { progress } : {})
       })

@@ -9,7 +9,6 @@
  * been quiet for a few minutes, and comes back on the next agent event. State
  * survives the gap in plugin storage rather than in memory.
  */
-import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DiscordPresenceClient } from './lib/discord-ipc.mjs';
@@ -21,14 +20,8 @@ const STORAGE_SESSION_KEY = 'session-since';
 /** Pre-session builds keyed the timer on the busy window; adopted once on load. */
 const LEGACY_STORAGE_BUSY_SINCE_KEY = 'busy-since';
 /**
- * Discord application backing the presence by default.
- *
- * Rich Presence application ids are public identifiers — they travel in every
- * client's IPC traffic and grant nothing on their own. The sensitive half is
- * the OAuth client secret, which Rich Presence never needs and this plugin
- * never asks for. Shipping an id means the plugin works on install; set
- * `clientId` in settings to publish under your own application instead (the
- * application's name is what Discord shows as the "Playing …" line).
+ * Default Discord application ID. Public, not an OAuth client secret.
+ * Override with `clientId` in plugin settings.
  */
 export const DEFAULT_CLIENT_ID = '1560068042283687946';
 /** Coalesce bursts: a single agent transition can fan out several events. */
@@ -112,14 +105,6 @@ class PresenceRuntime {
     #refreshTimer = null;
     #disposed = false;
     #lastError = null;
-    /**
-     * Per-worker party id. Random rather than fixed: a party id is the handle
-     * Discord would group people by, and two Orca users are not in a party
-     * together just because they both run this plugin. Nothing joinable is
-     * published — Rich Presence needs a join secret for that, which this plugin
-     * never sends.
-     */
-    #partyId = randomUUID();
     constructor(orca) {
         this.#orca = orca;
         // Consent is granted per manifest, but a host that narrows a grant should
@@ -388,8 +373,7 @@ class PresenceRuntime {
             elapsedMs: Date.now() - this.#sessionSince,
             header: this.#settings.header,
             assets: this.#settings.assets,
-            agentImage: this.#agentImage(),
-            partyId: this.#partyId
+            agentImage: this.#agentImage()
         });
         // Why: identical payloads still cost a rate-limit slot, and a fleet can emit
         // many events that do not change what the status would say.
@@ -512,10 +496,7 @@ class PresenceRuntime {
                 : `Header: ${next} → ${headerText}`);
         return { header: next, headerText };
     }
-    /**
-     * Turns the agent-following logo off (or back on). Off means the configured
-     * `largeImage` — or the shipped `orca` asset — is published instead.
-     */
+    /** Disabling agent artwork uses the configured or default image. */
     async toggleDynamicLogo() {
         this.#settings.dynamicAgentImage = !this.#settings.dynamicAgentImage;
         await this.#saveSetting('dynamicAgentImage', this.#settings.dynamicAgentImage);
@@ -558,8 +539,7 @@ class PresenceRuntime {
         return this.reportStatus();
     }
     async reportStatus() {
-        // The command is an explicit request for current truth; do not make the
-        // user wait for the next 20-second focus poll.
+        // Refresh now rather than waiting for the next focus poll.
         await this.#refreshFocus();
         const summary = summarize(this.#state);
         const header = this.#settings.header ?? DEFAULT_HEADER;

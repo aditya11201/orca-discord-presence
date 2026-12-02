@@ -3,6 +3,7 @@ import test from 'node:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 
 import {
   DEFAULT_AGENT_IMAGE_SOURCES,
@@ -91,6 +92,29 @@ test('readAgentIdentities maps pane keys to the agent id', () => {
   const serialized = JSON.stringify(identities)
   assert.ok(!serialized.includes('private prompt text'))
   assert.ok(!serialized.includes('secret answer'))
+})
+
+test('reads agent identity from Orca SQLite status storage', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-identity-db-'))
+  mkdirSync(join(dir, 'agent-hooks'))
+  const transcriptPath = join(dir, 'session.jsonl')
+  writeFileSync(transcriptPath, JSON.stringify({
+    type: 'custom', customType: 'tool_execution_start',
+    timestamp: new Date(2000).toISOString(), data: { intent: 'Checking status' }
+  }))
+  const db = new DatabaseSync(join(dir, 'agent-hooks', 'last-status.db'))
+  db.exec('CREATE TABLE rows (key TEXT PRIMARY KEY, seq INTEGER NOT NULL, value TEXT NOT NULL)')
+  db.prepare('INSERT INTO rows VALUES (?, ?, ?)').run(
+    'entry:pane-1', 1, JSON.stringify({
+      paneKey: 'pane-1', payload: { agentType: 'omp', state: 'working', prompt: 'private prompt' },
+      receivedAt: 2000, turnStartedAt: 1500, providerSession: { transcriptPath }
+    })
+  )
+  db.close()
+  const identities = readAgentIdentities({ agentStateDir: dir })
+  assert.equal(identities.get('pane-1')?.agent, 'omp')
+  assert.equal(identities.get('pane-1')?.progress, 'Checking status')
+  assert.ok(!JSON.stringify([...identities]).includes('private prompt'))
 })
 
 test('readAgentIdentities falls back to source and agentPresence.agent', () => {
@@ -268,6 +292,63 @@ test('OMP progress comes only from fresh tool markers in its linked session', as
     entry.providerSession.transcriptPath = join(dir, 'missing.jsonl')
     writeStatusFile(dir, { pane: entry })
     assert.equal(read().progress, undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('OpenCode progress comes from the running tool title in its session store', async () => {
+  const { rmSync } = await import('node:fs')
+  const dir = mkdtempSync(join(tmpdir(), 'opencode-progress-'))
+  try {
+    const openCodeDbPath = join(dir, 'opencode.db')
+    const oc = new DatabaseSync(openCodeDbPath)
+    oc.exec(`CREATE TABLE session_part (
+      message_id TEXT NOT NULL, session_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+      type TEXT NOT NULL, call_id TEXT, time_created INTEGER NOT NULL,
+      time_updated INTEGER NOT NULL, data TEXT NOT NULL,
+      PRIMARY KEY (message_id, ordinal))`)
+    const insert = oc.prepare('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    const tool = (state) => JSON.stringify({ type: 'tool', name: 'bash', state })
+    insert.run('msg_1', 'ses_x', 1, 'tool', 'c1', 1000, 1000,
+      tool({ status: 'completed', metadata: { title: 'Old turn command' } }))
+    insert.run('msg_2', 'ses_x', 1, 'tool', 'c2', 2000, 2000,
+      tool({ status: 'running', input: { command: 'PRIVATE' }, metadata: { title: 'Checking ep GKE deployment state' } }))
+    oc.close()
+    const entry = {
+      paneKey: 'pane', payload: { agentType: 'opencode', state: 'working', prompt: 'PRIVATE' },
+      receivedAt: 2100, turnStartedAt: 1500, providerSession: { key: 'session_id', id: 'ses_x' }
+    }
+    writeStatusFile(dir, { pane: entry })
+    const read = () => readAgentIdentities({ agentStateDir: dir, openCodeDbPath }).get('pane')
+    assert.equal(read().progress, 'Checking ep GKE deployment state')
+    assert.doesNotMatch(JSON.stringify(read()), /PRIVATE|command|prompt/)
+
+    entry.turnStartedAt = 3000
+    writeStatusFile(dir, { pane: entry })
+    assert.equal(read().progress, undefined)
+    entry.turnStartedAt = 1500
+    writeStatusFile(dir, { pane: entry })
+
+    const long = new DatabaseSync(openCodeDbPath)
+    long.prepare('UPDATE session_part SET data = ? WHERE message_id = ?').run(
+      tool({ status: 'running', metadata: { title: 'Checking ' + '🚀'.repeat(80) } }), 'msg_2')
+    long.close()
+    assert.equal(Array.from(read().progress).length, 64)
+    assert.ok(read().progress.endsWith('...'))
+
+    const noTitle = new DatabaseSync(openCodeDbPath)
+    noTitle.prepare('UPDATE session_part SET data = ? WHERE message_id = ?').run(
+      tool({ status: 'running', input: { command: 'PRIVATE' } }), 'msg_2')
+    noTitle.close()
+    assert.equal(read().progress, undefined)
+
+    entry.payload.state = 'done'
+    writeStatusFile(dir, { pane: entry })
+    assert.equal(read().progress, undefined)
+    entry.payload.state = 'working'
+    writeStatusFile(dir, { pane: entry })
+    assert.equal(readAgentIdentities({ agentStateDir: dir, openCodeDbPath: join(dir, 'missing.db') }).get('pane').progress, undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

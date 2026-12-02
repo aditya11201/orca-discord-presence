@@ -3,7 +3,7 @@
  * on this machine and publishes one activity, then clears it. Not part of the
  * suite — it mutates the user's Discord profile for a second or two.
  *
- * Run: node smoke-live.mjs
+ * Run: node scripts/smoke-live-discord.mjs
  */
 import { DiscordPresenceClient } from '../dist/lib/discord-ipc.mjs'
 import { DEFAULT_CLIENT_ID } from '../dist/main.mjs'
@@ -64,8 +64,7 @@ const activity = buildActivity({
   focus: { branch: 'main', displayName: 'smoke-test', terminals: [] },
   privacy: 'minimal',
   startedAt: Date.now(),
-  agentImage: image,
-  partyId: 'smoke'
+  agentImage: image
 })
 console.log('publishing:', JSON.stringify({ details: activity.details, image: activity.assets?.large_image, text: activity.assets?.large_text }))
 await client.setActivity(activity)

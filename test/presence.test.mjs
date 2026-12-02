@@ -14,7 +14,6 @@ import {
   applyWorktreeCreated,
   applyWorktreeRemoved,
   buildActivity,
-  busyCount,
   createPresenceState,
   DEFAULT_HEADER,
   DEFAULT_LARGE_IMAGE,
@@ -23,7 +22,6 @@ import {
   describeActivity,
   describeWorkspaces,
   HEADER_PRESETS,
-  isBusy,
   latestAgent,
   nextHeader,
   nextPrivacy,
@@ -115,6 +113,14 @@ test('summarize counts panes by state and distinct busy worktrees', () => {
   assert.equal(summary.activeWorktrees, 2)
 })
 
+test('agent state remains valid JSON when progress is unavailable', () => {
+  const state = createPresenceState()
+  applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'working', receivedAt: 1 })
+  applyAgentIdentities(state, new Map([['a', { agent: 'omp', receivedAt: 1 }]]))
+  const stored = serializeState(state)
+  assert.deepEqual(stored, JSON.parse(JSON.stringify(stored)))
+})
+
 test('a later status for the same pane replaces the earlier one', () => {
   const state = createPresenceState()
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'working', receivedAt: 1 })
@@ -183,7 +189,7 @@ test('working labels rotate at clock boundaries and stop when not working', () =
   ]) {
     assert.equal(
       buildActivity({ ...input, elapsedMs }).state,
-      `${label} · 1 agent working`
+      `${label} · 1/1 working`
     )
   }
 
@@ -203,39 +209,19 @@ test('a fleet waiting on the user is not idle', () => {
   const state = createPresenceState()
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'waiting', receivedAt: 1 })
   const summary = summarize(state)
-  assert.equal(isBusy(summary), true)
-  assert.equal(busyCount(summary), 1)
   assert.equal(describeActivity(summary), '1 waiting')
 
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'done', receivedAt: 1 })
-  assert.equal(isBusy(summarize(state)), false)
+  assert.equal(describeActivity(summarize(state)), 'Fleet idle')
 })
 
-test('the party size gauges busy agents against the fleet', () => {
+test('working activity does not publish a duplicate Discord party count', () => {
   const state = createPresenceState()
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'working', receivedAt: 1 })
   applyAgentStatus(state, { paneKey: 'b', worktreeId: 'w1', state: 'waiting', receivedAt: 1 })
-  applyAgentStatus(state, { paneKey: 'c', worktreeId: 'w2', state: 'done', receivedAt: 1 })
-
-  const activity = buildActivity({ state, focus: null, privacy: 'minimal', partyId: 'party-1' })
-  assert.deepEqual(activity.party, { id: 'party-1', size: [2, 3] })
-
-  // Counts are not names: the gauge is published at every level that publishes
-  // at all, and carries nothing `minimal` masks.
-  const full = buildActivity({ state, focus: null, privacy: 'full', partyId: 'party-1' })
-  assert.deepEqual(full.party, activity.party)
-
-  // Without an id Discord still gets a size; the id is only a party handle.
-  assert.deepEqual(buildActivity({ state, focus: null, privacy: 'minimal' }).party, { size: [2, 3] })
-})
-
-test('an idle fleet publishes no party at all', () => {
-  const state = createPresenceState()
-  assert.equal(buildActivity({ state, focus: null, privacy: 'minimal' }).party, undefined)
-
-  applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'done', receivedAt: 1 })
-  // `(0 of 1)` would read as a broken party rather than as an idle fleet.
-  assert.equal(buildActivity({ state, focus: null, privacy: 'minimal' }).party, undefined)
+  const activity = buildActivity({ state, focus: null, privacy: 'minimal' })
+  assert.equal(activity.state, 'Vibing · 1/2 working · 1 waiting')
+  assert.equal(activity.party, undefined)
 })
 
 test('a badge is published only when one is configured, and needs a logo', () => {
@@ -269,7 +255,7 @@ test('minimal privacy publishes no project or branch name', () => {
   const encoded = JSON.stringify(activity)
   assert.ok(!encoded.includes('secret-client'), encoded)
   assert.ok(!encoded.includes('acme'), encoded)
-  assert.match(activity.state, /1 agent working$/)
+  assert.match(activity.state, /1\/1 working$/)
 })
 
 
@@ -374,7 +360,7 @@ test('the header is configurable and can be turned off with a blank string', () 
 
   const off = buildActivity({ state, focus: null, privacy: 'minimal', header: '' })
   assert.equal(off.details, undefined)
-  assert.match(off.state, /1 agent working$/)
+  assert.match(off.state, /1\/1 working$/)
 })
 
 test('the Orca logo is published without any configuration', () => {
@@ -650,12 +636,14 @@ test('progress follows the selected working pane and clears on refresh or sessio
   }
   applyAgentIdentities(state, identities)
   const activity = buildActivity(input)
-  assert.match(activity.state, / · Checking ep GKE deployment state$/)
+  assert.equal(activity.state, 'Vibing · 2/2 working · Checking ep GKE deployment state')
   assert.doesNotMatch(activity.state, /OTHER WORKSPACE/)
   assert.doesNotMatch(buildActivity({ ...input, privacy: 'minimal' }).state, /Checking|OTHER WORKSPACE/)
   identities.set('a:one', { agent: 'omp', receivedAt: 100, progress: 'Verifying deployment' })
   applyAgentIdentities(state, identities)
-  assert.match(buildActivity(input).state, / · Verifying deployment$/)
+  assert.equal(buildActivity(input).state, 'Vibing · 2/2 working · Verifying deployment')
+  state.panes.get('b:two').state = 'done'
+  assert.equal(buildActivity(input).state, 'Vibing · 1/2 working · Verifying deployment')
   assert.equal(buildActivity(input).timestamps.start, 12345)
   for (const prefix of ['', 'A']) {
     identities.set('a:one', { agent: 'omp', receivedAt: 100, progress: prefix + '🚀'.repeat(80) })

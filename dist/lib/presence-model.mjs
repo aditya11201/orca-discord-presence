@@ -64,16 +64,7 @@ export const HEADER_PRESETS = [
     '{workspace} · {branch}',
     ''
 ];
-/**
- * Default logo. This is a URL rather than an asset key because the shipped
- * application hosts no artwork: publishing the key `orca` renders Discord's
- * missing-asset placeholder (a question mark), which is what a fresh install
- * showed before this default moved. An `https://` image is proxied by Discord
- * once and cached, so it costs no per-publish request.
- *
- * Point `clientId` at your own application and `largeImage` back at an asset key
- * you uploaded, if you prefer that.
- */
+/** A public image URL works without an uploaded Discord art asset. */
 export const DEFAULT_LARGE_IMAGE = 'https://raw.githubusercontent.com/stablyai/orca/main/resources/app-icons/orca-blue.png';
 export const DEFAULT_LARGE_TEXT = 'Orca';
 /** Shown at `minimal` when the header has been blanked out. */
@@ -164,7 +155,12 @@ export function applyAgentIdentities(state, identities) {
         const agent = identity?.agent ?? pane.agent;
         if (pane.agent === agent && pane.progress === progress)
             continue;
-        state.panes.set(paneKey, { ...pane, ...(agent ? { agent } : {}), progress });
+        const updated = { ...pane, ...(agent ? { agent } : {}) };
+        if (progress === undefined)
+            delete updated.progress;
+        else
+            updated.progress = progress;
+        state.panes.set(paneKey, updated);
     }
     return state;
 }
@@ -278,9 +274,6 @@ export function summarize(state) {
         activeWorktreeIds: [...activeWorktrees].sort()
     };
 }
-function plural(count, noun) {
-    return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
 /**
  * Display name for a worktree. The path's basename is the directory an agent
  * actually works in, which is what a reader recognises; the branch is the
@@ -331,9 +324,7 @@ export function describeActivity(summary, workspaces = [], elapsedMs = 0) {
     const parts = [];
     if (summary.working > 0) {
         const phase = Math.floor(Math.max(0, elapsedMs) / WORKING_LABEL_INTERVAL_MS);
-        parts.push(WORKING_LABELS[phase % WORKING_LABELS.length] ?? WORKING_LABELS[0], summary.activeWorktrees > 1
-            ? `${plural(summary.working, 'agent')} from ${plural(summary.activeWorktrees, 'worktree')}`
-            : `${plural(summary.working, 'agent')} working`);
+        parts.push(WORKING_LABELS[phase % WORKING_LABELS.length] ?? WORKING_LABELS[0], `${summary.working}/${summary.panes} working`);
     }
     if (summary.blocked > 0) {
         parts.push(`${summary.blocked} blocked`);
@@ -440,7 +431,7 @@ function dedupeSegments(segments) {
  * `startedAt` is supplied by the runtime and stays unchanged across workspace
  * switches. Public details are limited to 64 characters, including "...".
  */
-export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0, header, assets, agentImage, partyId }) {
+export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0, header, assets, agentImage }) {
     if (privacy === 'off') {
         return null;
     }
@@ -493,30 +484,8 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
             activity.assets.small_text = clampField(smallText);
         }
     }
-    const party = describeParty(summary, partyId);
-    if (party) {
-        activity.party = party;
-    }
     activity.instance = false;
     return activity;
-}
-/**
- * Fleet gauge: Discord renders `size` as `(2 of 5)` next to the status line.
- *
- * Counts only, so it says the same thing at `full` and at `minimal` — the
- * numbers are already in the status line, and neither level would leak a name
- * through an integer. Omitted when no agent is busy, because `(0 of 3)` reads
- * as a broken party rather than as an idle fleet.
- */
-function describeParty(summary, partyId) {
-    const busy = busyCount(summary);
-    if (busy <= 0) {
-        return null;
-    }
-    // `max` can never be below `current`: a pane can report a status before its
-    // worktree event arrives, and Discord rejects an inverted party size.
-    const size = [busy, Math.max(busy, summary.panes)];
-    return partyId ? { id: partyId, size } : { size };
 }
 export function isPrivacyLevel(value) {
     return typeof value === 'string' && PRIVACY_LEVELS.includes(value);
@@ -524,19 +493,5 @@ export function isPrivacyLevel(value) {
 export function nextPrivacy(current) {
     const index = PRIVACY_LEVELS.indexOf(current);
     return PRIVACY_LEVELS[(index + 1) % PRIVACY_LEVELS.length];
-}
-/**
- * True when the fleet has any agent that is not finished.
- *
- * `waiting` counts: Orca maps both `blocked` and `waiting` onto its
- * `permission` status — "agent needs user attention" — so a fleet sitting on a
- * permission prompt is not idle, and the elapsed timer should keep running.
- */
-export function isBusy(summary) {
-    return summary.working > 0 || summary.blocked > 0 || summary.waiting > 0;
-}
-/** Agents the fleet still owes work on — the `current` half of the party size. */
-export function busyCount(summary) {
-    return summary.working + summary.blocked + summary.waiting;
 }
 //# sourceMappingURL=presence-model.mjs.map
