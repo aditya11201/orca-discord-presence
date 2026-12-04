@@ -673,3 +673,28 @@ test('stable workspace identity survives renamed labels and changed branches wit
     assert.equal(latestAgent(state, { ...focus, worktreeId: 'unknown' }), null)
   }
 })
+
+test('a bot chat names the bot in details at full privacy and keeps it out of minimal payloads', () => {
+  const state = createPresenceState()
+  state.worktrees.set('w', { path: '/repos/app', branch: 'refs/heads/main' })
+  state.panes.set('structured-agent-session-s1:p1', { worktreeId: 'w', state: 'working', receivedAt: 100 })
+  applyAgentIdentities(state, new Map([
+    ['structured-agent-session-s1:p1', { agent: 'opencode', receivedAt: 0, bot: 'Organize Workspace' }]
+  ]))
+  const focus = { worktreeId: 'w', displayName: 'app', branch: 'main', terminals: [] }
+  const full = buildActivity({ state, focus, privacy: 'full', startedAt: 1 })
+  assert.equal(full.details, 'Organize Workspace (bot)')
+  assert.equal(full.assets.large_text, 'Bot Organize Workspace · OpenCode')
+  const minimal = buildActivity({ state, focus, privacy: 'minimal', startedAt: 1 })
+  assert.doesNotMatch(JSON.stringify(minimal), /Organize Workspace/)
+  assert.match(JSON.stringify(minimal), /OpenCode|opencode/i)
+})
+
+test('bot name survives serializeState/deserializeState round-trip', () => {
+  const state = createPresenceState()
+  state.panes.set('structured-agent-session-s1:p1', { worktreeId: 'w', state: 'done', receivedAt: 5, agent: 'claude', bot: 'Inbox' })
+  const restored = deserializeState(JSON.parse(JSON.stringify(serializeState(state))))
+  assert.equal(restored.panes.get('structured-agent-session-s1:p1').bot, 'Inbox')
+  const bare = deserializeState({ panes: { 'a:b': { state: 'done', bot: 42 } } })
+  assert.equal('bot' in bare.panes.get('a:b'), false)
+})

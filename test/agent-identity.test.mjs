@@ -200,6 +200,15 @@ test('Claude Code uses the animated built-in artwork and is named Claude Code', 
   assert.equal(image.text, 'Claude Code')
 })
 
+test('Antigravity bots and chats publish the built-in Antigravity artwork', () => {
+  const image = resolveAgentImage('antigravity', {})
+  assert.equal(
+    image.key,
+    'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/antigravity-gradient-smaller.webp'
+  )
+  assert.equal(image.text, 'Antigravity')
+})
+
 test('a rejected override falls through to the next source', () => {
   // A file path or a non-image URL would be sent to Discord as-is and rejected,
   // so it is ignored rather than published.

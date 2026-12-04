@@ -153,13 +153,18 @@ export function applyAgentIdentities(state, identities) {
         if (!identity && !pane.progress)
             continue;
         const agent = identity?.agent ?? pane.agent;
-        if (pane.agent === agent && pane.progress === progress)
+        const bot = identity?.bot;
+        if (pane.agent === agent && pane.progress === progress && pane.bot === bot)
             continue;
         const updated = { ...pane, ...(agent ? { agent } : {}) };
         if (progress === undefined)
             delete updated.progress;
         else
             updated.progress = progress;
+        if (bot === undefined)
+            delete updated.bot;
+        else
+            updated.bot = bot;
         state.panes.set(paneKey, updated);
     }
     return state;
@@ -197,11 +202,13 @@ export function deserializeState(raw) {
             const worktreeId = record['worktreeId'];
             const receivedAt = record['receivedAt'];
             const agent = record['agent'];
+            const bot = record['bot'];
             state.panes.set(paneKey, {
                 worktreeId: typeof worktreeId === 'string' ? worktreeId : null,
                 state: record['state'],
                 receivedAt: typeof receivedAt === 'number' ? receivedAt : 0,
-                ...(typeof agent === 'string' && agent ? { agent } : {})
+                ...(typeof agent === 'string' && agent ? { agent } : {}),
+                ...(typeof bot === 'string' && bot ? { bot } : {})
             });
         }
     }
@@ -441,7 +448,18 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
     const selected = latestAgent(state, privacy === 'full' ? focus : undefined);
     const pane = selected ? state.panes.get(selected.paneKey) : undefined;
     const progress = privacy === 'full' && pane?.state === 'working' ? pane.progress : undefined;
-    if (privacy === 'full') {
+    // Why: a bot's name is a workspace-level label, so it follows the same rule as
+    // workspace names — shown at `full`, absent everywhere else.
+    const bot = privacy === 'full' ? pane?.bot : undefined;
+    const botLabel = bot
+        ? clampField(pane?.agent ? `Bot ${bot} · ${describeAgent(pane.agent)}` : `Bot ${bot}`)
+        : undefined;
+    if (bot) {
+        const details = `${bot} (bot)`;
+        const characters = Array.from(details);
+        activity.details = clampField(characters.length > 64 ? `${characters.slice(0, 61).join('')}...` : details) ?? clampField(FALLBACK_DETAILS);
+    }
+    else if (privacy === 'full') {
         const project = basename(describeProject(focus, state).replaceAll('\\', '/'))
             .replace(/[-_]+/g, ' ').trim();
         const details = dedupeSegments([
@@ -465,7 +483,7 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
     const imageOff = assets?.largeImage === '';
     const dynamic = imageOff ? undefined : agentImage;
     const largeImage = imageOff ? '' : dynamic?.key || assets?.largeImage || DEFAULT_LARGE_IMAGE;
-    const largeText = dynamic?.text || assets?.largeText || DEFAULT_LARGE_TEXT;
+    const largeText = botLabel || dynamic?.text || assets?.largeText || DEFAULT_LARGE_TEXT;
     if (largeImage) {
         activity.assets = { large_image: largeImage };
         if (largeText) {

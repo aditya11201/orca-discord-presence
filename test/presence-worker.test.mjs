@@ -14,6 +14,10 @@ import { fileURLToPath } from 'node:url'
 
 import activate, { deactivate, DEFAULT_CLIENT_ID } from '../dist/main.mjs'
 
+// The worker shells out to the `orca` CLI for chat and terminal identities; a
+// missing executable keeps these tests hermetic instead of querying the host's Orca.
+process.env['ORCA_CLI_COMMAND'] = join(tmpdir(), 'orca-cli-absent-for-tests')
+
 function createFakeOrca({
   settings = {},
   capabilities,

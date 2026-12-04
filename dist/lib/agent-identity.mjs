@@ -303,7 +303,8 @@ export const DEFAULT_AGENT_IMAGE_SOURCES = Object.freeze({
     // Orca's second OpenCode runtime; same product, same artwork.
     opencode2: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
     claude: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp',
-    openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png'
+    openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png',
+    antigravity: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/antigravity-gradient-smaller.webp'
 });
 /** Display names for the agents Orca ships artwork for. */
 const AGENT_DISPLAY_NAMES = Object.freeze({
@@ -311,7 +312,8 @@ const AGENT_DISPLAY_NAMES = Object.freeze({
     opencode: 'OpenCode',
     opencode2: 'OpenCode 2',
     claude: 'Claude Code',
-    openclaude: 'OpenClaude'
+    openclaude: 'OpenClaude',
+    antigravity: 'Antigravity'
 });
 export function describeAgent(agent) {
     return AGENT_DISPLAY_NAMES[agent] ?? agent;

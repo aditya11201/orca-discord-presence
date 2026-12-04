@@ -50,6 +50,16 @@ import {
   resolveAgentImage,
   type AgentIdentity
 } from './lib/agent-identity.mjs'
+import {
+  buildChatIdentities,
+  orcaCliCommand,
+  parseBotChatIds,
+  parseBotNames,
+  parseChatAgents,
+  resolveChatWorktree,
+  type ChatAgent,
+  type BotChats
+} from './lib/orca-sessions.mjs'
 
 const execFileAsync = promisify(execFile)
 
@@ -69,6 +79,9 @@ const PUBLISH_DEBOUNCE_MS = 1_500
 /** Discord throttles SET_ACTIVITY at roughly 5 calls / 15s; stay well under. */
 const MIN_PUBLISH_INTERVAL_MS = 4_000
 const RECONNECT_DELAYS_MS = [15_000, 30_000, 60_000] as const
+/** Bot lists change rarely and cost one CLI call per bot, so they refresh slower. */
+const BOT_CHATS_INTERVAL_MS = 60_000
+const ORCA_CLI_OPTIONS = { timeout: 5_000, maxBuffer: 8 * 1024 * 1024 } as const
 
 /**
  * `header` and the asset keys are `undefined` when unset so the model can tell
@@ -195,6 +208,14 @@ class PresenceRuntime {
   #refreshTimer: NodeJS.Timeout | null = null
   #disposed = false
   #lastError: string | null = null
+  /** Chat panes from `orca agent list`, joined with bot ownership when known. */
+  #chatIdentities = new Map<string, AgentIdentity>()
+  /** Last parsed chat rows; also resolve a focused chat-only workspace to its id. */
+  #chats = new Map<string, ChatAgent>()
+  #botChats: BotChats[] = []
+  #botChatsAt = 0
+  /** Set after the first chat-lookup failure so a broken CLI logs once, not every poll. */
+  #chatLookupFailed = false
 
   constructor(orca: OrcaPluginApi) {
     this.#orca = orca
@@ -260,7 +281,48 @@ class PresenceRuntime {
     // publishing agent artwork, not stop *learning* which agent each pane runs —
     // with the guard, a pane's identity never lands in storage, so re-enabling
     // the logo later shows nothing until a fresh status event happens to arrive.
-    return readAgentIdentities({ agentStateDir: this.#settings.agentStateDir })
+    const identities = readAgentIdentities({ agentStateDir: this.#settings.agentStateDir })
+    // Chat panes are not in the persisted terminal rows; they fill only the keys
+    // the terminal rows do not already name.
+    for (const [paneKey, identity] of this.#chatIdentities) {
+      if (!identities.has(paneKey)) identities.set(paneKey, identity)
+    }
+    return identities
+  }
+
+  /**
+   * Refreshes the chat identity cache from the `orca` CLI. Agent chats are listed
+   * on every poll; bot chat lists are refetched at most once a minute. A failure
+   * keeps the previous cache, so a flaky CLI never blanks a known chat.
+   */
+  async #refreshChats(): Promise<void> {
+    if (this.#disposed || !this.#can('agent:read')) return
+    const command = orcaCliCommand()
+    try {
+      const { stdout } = await execFileAsync(command, ['agent', 'list', '--json'], ORCA_CLI_OPTIONS)
+      const chats = parseChatAgents(JSON.parse(stdout))
+      if (Date.now() - this.#botChatsAt >= BOT_CHATS_INTERVAL_MS) {
+        this.#botChatsAt = Date.now()
+        const { stdout: botStdout } = await execFileAsync(command, ['bot', 'list', '--json'], ORCA_CLI_OPTIONS)
+        const lists: BotChats[] = []
+        for (const name of parseBotNames(JSON.parse(botStdout))) {
+          const { stdout: chatStdout } = await execFileAsync(
+            command, ['bot', 'chats', '--bot', name, '--json'], ORCA_CLI_OPTIONS
+          )
+          const parsed = parseBotChatIds(JSON.parse(chatStdout))
+          if (parsed) lists.push(parsed)
+        }
+        this.#botChats = lists
+      }
+      this.#chats = chats
+      this.#chatIdentities = buildChatIdentities(chats, this.#botChats)
+      this.#chatLookupFailed = false
+    } catch (error) {
+      if (!this.#chatLookupFailed) {
+        this.#chatLookupFailed = true
+        this.#orca.log(`chat identity lookup unavailable: ${describeError(error)}`)
+      }
+    }
   }
 
   /** Logo for the agent that ran most recently, or `undefined` to keep the default. */
@@ -390,7 +452,7 @@ class PresenceRuntime {
     }
     if (next?.terminals.some(({ id }) => id.startsWith('term_'))) {
       try {
-        const command = process.env['ORCA_CLI_COMMAND'] ?? (process.platform === 'linux' ? 'orca-ide' : 'orca')
+        const command = orcaCliCommand()
         const { stdout } = await execFileAsync(command, ['terminal', 'list', '--json'], {
           timeout: 5_000, maxBuffer: 8 * 1024 * 1024
         })
@@ -408,6 +470,13 @@ class PresenceRuntime {
       } catch {
         this.#orca.log('Terminal identity lookup unavailable; using legacy workspace matching.')
       }
+    }
+    await this.#refreshChats()
+    // Bot and folder workspaces have no terminals, so nothing above can name
+    // their worktree; without an id the focused agent, bot and logo stay unknown.
+    if (next && !next.worktreeId) {
+      const worktreeId = resolveChatWorktree(this.#chats, next.displayName)
+      if (worktreeId) next = { ...next, worktreeId }
     }
     this.#focus = next
     // The focus poll also refreshes agent identities and bounded OMP progress tails

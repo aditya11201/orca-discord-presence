@@ -24,7 +24,13 @@ export const AGENT_STATE_MAX_BYTES = 2 * 1024 * 1024
 export const AGENT_ENTRY_LIMIT = 512
 
 /** Agent id as Orca reports it, per pane key. */
-export type AgentIdentity = { agent: string; receivedAt: number; progress?: string | undefined }
+export type AgentIdentity = {
+  agent: string
+  receivedAt: number
+  progress?: string | undefined
+  /** Bot the chat belongs to; set only for bot chats, never for terminal agents. */
+  bot?: string | undefined
+}
 
 /**
  * Where `<userData>` lives, per platform. Deliberately derived from the worker
@@ -307,7 +313,8 @@ export const DEFAULT_AGENT_IMAGE_SOURCES: Readonly<Record<string, string>> = Obj
   // Orca's second OpenCode runtime; same product, same artwork.
   opencode2: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
   claude: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp',
-  openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png'
+  openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png',
+  antigravity: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/antigravity-gradient-smaller.webp'
 })
 
 /** Display names for the agents Orca ships artwork for. */
@@ -316,7 +323,8 @@ const AGENT_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   opencode: 'OpenCode',
   opencode2: 'OpenCode 2',
   claude: 'Claude Code',
-  openclaude: 'OpenClaude'
+  openclaude: 'OpenClaude',
+  antigravity: 'Antigravity'
 })
 
 export function describeAgent(agent: string): string {
