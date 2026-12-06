@@ -486,6 +486,10 @@ class PresenceRuntime {
     }
     try {
       await client.connect()
+      if (this.#disposed) {
+        client.close()
+        return null
+      }
       this.#client = client
       this.#reconnectAttempt = 0
       this.#lastError = null

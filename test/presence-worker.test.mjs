@@ -561,8 +561,8 @@ test('a pinned logo still learns which agent each pane runs', async () => {
   await deactivate()
 })
 
-async function activateWithMockDiscord(t) {
-  const discord = await startMockDiscord()
+async function activateWithMockDiscord(t, mockOptions) {
+  const discord = await startMockDiscord(mockOptions)
   const saved = Object.fromEntries(Object.keys(discord.env).map((key) => [key, process.env[key]]))
   Object.assign(process.env, discord.env)
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 })
@@ -678,6 +678,19 @@ test('after Discord restarts the runtime reconnects and republishes the card', a
   assert.equal(discord.handshakes().length, 2)
   assert.equal(discord.activities()[1].details, card.details)
   assert.match(discord.activities()[1].state, /1\/1 working/)
+})
+
+test('deactivating while Discord is still handshaking closes the late connection', async (t) => {
+  const { discord, working } = await activateWithMockDiscord(t, { holdReady: true })
+  await working('p0')
+  mock.timers.tick(1_500)
+  await until(() => discord.handshakes().length === 1, 'the handshake')
+  assert.equal(discord.connections(), 1)
+
+  await deactivate()
+  discord.releaseReady()
+  await until(() => discord.connections() === 0, 'the plugin to close the late connection')
+  assert.deepEqual(discord.activities(), [])
 })
 
 function useFakeOrcaCli(t, mode) {

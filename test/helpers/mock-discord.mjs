@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { createFrameDecoder, encodeFrame, OP } from '../../dist/lib/discord-ipc.mjs'
 
-export async function startMockDiscord() {
+export async function startMockDiscord({ holdReady = false } = {}) {
   let dir = null
   let env
   let path
@@ -22,7 +22,9 @@ export async function startMockDiscord() {
 
   const frames = []
   const sockets = new Set()
+  const heldReady = []
   let server = null
+  const ready = (socket) => socket.write(encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: { v: 1 } }))
 
   function onConnection(socket) {
     sockets.add(socket)
@@ -33,7 +35,8 @@ export async function startMockDiscord() {
       for (const frame of decode(chunk)) {
         frames.push(frame)
         if (frame.op === OP.HANDSHAKE) {
-          socket.write(encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: { v: 1 } }))
+          if (holdReady) heldReady.push(socket)
+          else ready(socket)
         } else if (frame.op === OP.FRAME && frame.data.cmd === 'SET_ACTIVITY') {
           socket.write(encodeFrame(OP.FRAME, {
             cmd: 'SET_ACTIVITY', evt: null, nonce: frame.data.nonce, data: frame.data.args.activity
@@ -61,6 +64,8 @@ export async function startMockDiscord() {
     env,
     path,
     frames,
+    connections: () => sockets.size,
+    releaseReady: () => { for (const socket of heldReady.splice(0)) ready(socket) },
     handshakes: () => frames.filter((frame) => frame.op === OP.HANDSHAKE),
     activities: () => frames
       .filter((frame) => frame.op === OP.FRAME && frame.data.cmd === 'SET_ACTIVITY')
