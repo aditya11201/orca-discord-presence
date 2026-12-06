@@ -223,7 +223,7 @@ test('readAgentImages keeps only usable entries', () => {
 test('resolveAgentStateFile joins the host state path', () => {
   assert.equal(resolveAgentStateFile('/custom'), '/custom/agent-hooks/last-status.json')
   const home = process.env['HOME']
-  if (typeof home === 'string' && home) {
+  if (process.platform === 'darwin' && typeof home === 'string' && home) {
     assert.equal(
       resolveAgentStateFile(undefined),
       join(home, 'Library', 'Application Support', 'Orca', 'agent-hooks', 'last-status.json')
