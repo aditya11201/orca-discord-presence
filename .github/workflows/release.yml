@@ -28,7 +28,7 @@ jobs:
             exit 1
           fi
 
-      - run: node --test
+      - run: npm test
 
       - name: Tag matches the manifest version
         run: |
