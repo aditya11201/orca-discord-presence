@@ -77,6 +77,13 @@ export async function startMockDiscord() {
   }
 }
 
+export function rawFrame(op, length, body = '') {
+  const header = Buffer.alloc(8)
+  header.writeInt32LE(op, 0)
+  header.writeInt32LE(length, 4)
+  return Buffer.concat([header, Buffer.from(body, 'utf8')])
+}
+
 export async function until(predicate, what, ms = 2_000) {
   const deadline = performance.now() + ms
   while (!predicate()) {

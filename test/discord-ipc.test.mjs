@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { DiscordPresenceClient, OP } from '../dist/lib/discord-ipc.mjs'
-import { startMockDiscord, until } from './helpers/mock-discord.mjs'
+import { rawFrame, startMockDiscord, until } from './helpers/mock-discord.mjs'
 
 async function connectedPair(t) {
   const discord = await startMockDiscord()
@@ -49,3 +49,29 @@ test('a server that drops the socket disconnects the client without crashing it'
   await assert.rejects(client.setActivity({ details: 'after drop' }), Error)
   assert.deepEqual(discord.activities(), [])
 })
+
+test('an unknown opcode from Discord is ignored and the connection keeps working', async (t) => {
+  const { discord, client } = await connectedPair(t)
+  discord.send(99, { surprise: true })
+  discord.send(OP.PING, { nonce: 'after-unknown' })
+  await until(() => discord.frames.some((frame) => frame.op === OP.PONG), 'a pong after the unknown frame')
+  assert.equal(client.connected, true)
+  await client.setActivity({ details: 'still here' })
+  assert.deepEqual(discord.activities(), [{ details: 'still here' }])
+})
+
+for (const [name, bytes] of [
+  ['a negative length', rawFrame(OP.FRAME, -8)],
+  ['a 50 MB length', rawFrame(OP.FRAME, 50_000_000)],
+  ['a payload that is not JSON', rawFrame(OP.FRAME, 9, '{not json')]
+]) {
+  test(`a frame with ${name} from Discord disconnects the client cleanly`, async (t) => {
+    const { discord, client } = await connectedPair(t)
+    const disconnects = []
+    client.onDisconnect = (error) => disconnects.push(error)
+    discord.sendRaw(bytes)
+    await until(() => disconnects.length > 0, 'the disconnect')
+    assert.equal(client.connected, false)
+    assert.equal(disconnects.length, 1)
+  })
+}

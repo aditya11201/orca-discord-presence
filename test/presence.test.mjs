@@ -8,6 +8,7 @@ import {
   OP
 } from '../dist/lib/discord-ipc.mjs'
 import { candidateSocketPaths, posixRuntimeBases } from '../dist/lib/socket-path.mjs'
+import { rawFrame } from './helpers/mock-discord.mjs'
 import {
   applyAgentIdentities,
   applyAgentStatus,
@@ -80,6 +81,19 @@ test('decoder rejects an implausible frame length instead of buffering forever',
   bogus.writeInt32LE(OP.FRAME, 0)
   bogus.writeInt32LE(64 * 1024 * 1024, 4)
   assert.throws(() => decode(bogus), /refusing frame/)
+})
+
+test('decoder rejects a negative frame length', () => {
+  assert.throws(() => createFrameDecoder()(rawFrame(OP.FRAME, -8)), Error)
+})
+
+test('decoder rejects a frame whose payload is not JSON', () => {
+  assert.throws(() => createFrameDecoder()(rawFrame(OP.FRAME, 9, '{not json')), Error)
+})
+
+test('decoder hands an unknown opcode to the client instead of rejecting it', () => {
+  const frames = createFrameDecoder()(rawFrame(99, 8, '{"x":1} '))
+  assert.deepEqual(frames, [{ op: 99, data: { x: 1 } }])
 })
 
 test('linux runtime bases include the uid path even without XDG_RUNTIME_DIR', () => {
