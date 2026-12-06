@@ -693,12 +693,14 @@ test('deactivating while Discord is still handshaking closes the late connection
   assert.deepEqual(discord.activities(), [])
 })
 
-function useFakeOrcaCli(t, mode) {
+async function useFakeOrcaCli(t, mode) {
+  const discord = await startMockDiscord()
   const dir = mkdtempSync(join(tmpdir(), 'fake-orca-'))
   const pids = join(dir, 'pids')
   writeFileSync(pids, '')
   const preload = fileURLToPath(new URL('./helpers/fake-orca.cjs', import.meta.url)).replaceAll('\\', '/')
   const next = {
+    ...discord.env,
     ORCA_CLI_COMMAND: process.execPath,
     NODE_OPTIONS: `--require "${preload}"`,
     FAKE_ORCA_MODE: mode,
@@ -707,7 +709,9 @@ function useFakeOrcaCli(t, mode) {
   const saved = Object.fromEntries(Object.keys(next).map((key) => [key, process.env[key]]))
   Object.assign(process.env, next)
   const spawned = () => readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number)
-  t.after(() => {
+  t.after(async () => {
+    await deactivate()
+    await discord.close()
     for (const pid of spawned()) {
       try { process.kill(pid) } catch {}
     }
@@ -716,7 +720,7 @@ function useFakeOrcaCli(t, mode) {
       else process.env[key] = value
     }
   })
-  return { spawned, setMode: (value) => { process.env.FAKE_ORCA_MODE = value } }
+  return { discord, spawned, setMode: (value) => { process.env.FAKE_ORCA_MODE = value } }
 }
 
 function agentStateDirWithTerminalPane() {
@@ -737,9 +741,8 @@ async function emitTerminalThenChat(fake) {
 
 for (const [mode, expected] of [['ok', 'claude'], ['garbage', 'codex'], ['fail', 'codex']]) {
   test(`orca CLI reply "${mode}" names the latest agent ${expected}`, async (t) => {
-    useFakeOrcaCli(t, mode)
+    await useFakeOrcaCli(t, mode)
     const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
-    t.after(() => deactivate())
     await activate(fake.orca)
     await until(
       () => fake.calls.some((call) => call.method === 'storage.set' && call.params.key === 'presence-state'),
@@ -758,9 +761,9 @@ for (const [mode, expected] of [['ok', 'claude'], ['garbage', 'codex'], ['fail',
 }
 
 test('a hung orca CLI is killed at the 5 s timeout and the worker keeps going', { timeout: 15_000 }, async (t) => {
-  const cli = useFakeOrcaCli(t, 'hang')
+  const cli = await useFakeOrcaCli(t, 'hang')
+  const { discord } = cli
   const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
-  t.after(() => deactivate())
   await activate(fake.orca)
   await until(() => cli.spawned().length === 1, 'the CLI to start')
   const [pid] = cli.spawned()
@@ -771,6 +774,7 @@ test('a hung orca CLI is killed at the 5 s timeout and the worker keeps going', 
     () => fake.logs.some((line) => line.startsWith('chat identity lookup unavailable')),
     'the CLI timeout', 8_000
   )
+  assert.ok(discord.activities().length > 0, 'the worker kept publishing while the CLI hung')
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
 
   cli.setMode('garbage')
