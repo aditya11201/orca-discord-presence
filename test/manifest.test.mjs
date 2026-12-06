@@ -52,3 +52,22 @@ test('package and plugin manifest versions agree', () => {
   assert.equal(pkg.version, manifest.version)
 })
 
+
+test('the shipped plugin has no runtime dependencies', async () => {
+  const { readdirSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
+  assert.deepEqual(Object.keys(pkg.optionalDependencies ?? {}), [])
+  assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), [])
+
+  const dist = fileURLToPath(new URL('../dist', import.meta.url))
+  const files = readdirSync(dist, { recursive: true }).filter((file) => file.endsWith('.mjs'))
+  assert.ok(files.length > 0)
+  for (const file of files) {
+    const source = readFileSync(join(dist, file), 'utf8')
+    const specifiers = [...source.matchAll(/(?:\bfrom|\bimport\s*\(?|\)\s*\()\s*['"]([^'"]+)['"]/g)].map((match) => match[1])
+    for (const specifier of specifiers) {
+      assert.match(specifier, /^(?:node:|\.\.?\/)/, `${file} imports ${specifier}`)
+    }
+  }
+})
