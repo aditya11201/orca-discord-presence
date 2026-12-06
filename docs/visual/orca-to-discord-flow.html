@@ -1,0 +1,3415 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="doc.title">How Does Discord Know What Our AI Agents Are Doing in Orca? — M3 Expressive Explainer</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Roboto Flex, JetBrains Mono & Material Symbols Rounded -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Roboto+Flex:opsz,wght@8..144,500;8..144,600;8..144,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,500..700,1,0" rel="stylesheet" />
+
+  <!-- GSAP 3.12.5 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. MATERIAL DESIGN 3 (M3 EXPRESSIVE) DESIGN TOKENS
+       ========================================================================= */
+    :root,
+    [data-theme="light"] {
+      --md-sys-color-surface: #FEF7FF;
+      --md-sys-color-on-surface: #1D1B20;
+      --md-sys-color-on-surface-variant: #49454F;
+      --md-sys-color-surface-container-low: #F7F2FA;
+      --md-sys-color-surface-container: #F3EDF7;
+      --md-sys-color-surface-container-high: #ECE6F0;
+      --md-sys-color-surface-variant: #E7E0EC;
+      --md-sys-color-primary: #6750A4;
+      --md-sys-color-on-primary: #FFFFFF;
+      --md-sys-color-primary-container: #EADDFF;
+      --md-sys-color-on-primary-container: #21005D;
+      --md-sys-color-secondary: #625B71;
+      --md-sys-color-secondary-container: #E8DEF8;
+      --md-sys-color-on-secondary-container: #1D192B;
+      --md-sys-color-tertiary: #7D5260;
+      --md-sys-color-tertiary-container: #FFD8E4;
+      --md-sys-color-on-tertiary-container: #31111D;
+      --md-sys-color-error: #B3261E;
+      --md-sys-color-on-error: #FFFFFF;
+      --md-sys-color-error-container: #F9DEDC;
+      --md-sys-color-on-error-container: #410E0B;
+      --md-sys-color-outline: #79747E;
+      --md-sys-color-outline-variant: #CAC4D0;
+      --md-sys-scrim: rgba(29, 27, 32, 0.36);
+      --code-bg: #1D1A27;
+      --code-fg: #EDE7F6;
+    }
+
+    [data-theme="dark"] {
+      --md-sys-color-surface: #141218;
+      --md-sys-color-on-surface: #E6E0E9;
+      --md-sys-color-on-surface-variant: #CAC4D0;
+      --md-sys-color-surface-container-low: #1D1B20;
+      --md-sys-color-surface-container: #211F26;
+      --md-sys-color-surface-container-high: #2B2930;
+      --md-sys-color-surface-variant: #49454F;
+      --md-sys-color-primary: #D0BCFF;
+      --md-sys-color-on-primary: #381E72;
+      --md-sys-color-primary-container: #4F378B;
+      --md-sys-color-on-primary-container: #EADDFF;
+      --md-sys-color-secondary: #CCC2DC;
+      --md-sys-color-secondary-container: #4A4458;
+      --md-sys-color-on-secondary-container: #E8DEF8;
+      --md-sys-color-tertiary: #EFB8C8;
+      --md-sys-color-tertiary-container: #633B48;
+      --md-sys-color-on-tertiary-container: #FFD8E4;
+      --md-sys-color-error: #F2B8B5;
+      --md-sys-color-on-error: #601410;
+      --md-sys-color-error-container: #8C1D18;
+      --md-sys-color-on-error-container: #F9DEDC;
+      --md-sys-color-outline: #938F99;
+      --md-sys-color-outline-variant: #49454F;
+      --md-sys-scrim: rgba(0, 0, 0, 0.58);
+      --code-bg: #110F17;
+      --code-fg: #EADDFF;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+      font-family: 'Plus Jakarta Sans', 'Roboto Flex', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      user-select: none;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .material-symbols-rounded {
+      font-variation-settings: 'FILL' 1, 'wght' 600, 'GRAD' 0, 'opsz' 24;
+      line-height: 1;
+      vertical-align: middle;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* =========================================================================
+       2. VIEWPORT-FIT SHELL (100dvh, ZERO PAGE SCROLL)
+       ========================================================================= */
+    .app-viewport {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(6px, 1.2vh, 14px) clamp(10px, 2vw, 24px);
+      gap: clamp(6px, 1vh, 10px);
+    }
+
+    .top-bar {
+      width: min(100%, calc((100dvh - 132px) * (16 / 9)));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .m3-badge-expressive {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      border: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    .app-title {
+      font-size: clamp(13px, 1.3vw, 17.5px);
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--md-sys-color-on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface-variant);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       3. 16:9 STAGE FRAME + PEDAGOGICAL TOP HUD & SUBTITLE DOCK
+       ========================================================================= */
+    .stage-frame {
+      width: min(100%, calc((100dvh - 136px) * (16 / 9)));
+      aspect-ratio: 16 / 9;
+      position: relative;
+      border-radius: 28px;
+      background: var(--md-sys-color-surface-container-low);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      overflow: hidden;
+      flex-shrink: 1;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    svg#m3-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    svg#m3-canvas text {
+      font-family: 'Plus Jakarta Sans', 'Roboto Flex', sans-serif;
+      transition: fill 0.22s ease;
+    }
+
+    svg#m3-canvas .svg-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    svg#m3-canvas rect,
+    svg#m3-canvas path,
+    svg#m3-canvas circle,
+    svg#m3-canvas ellipse,
+    svg#m3-canvas line {
+      transition: fill 0.22s ease, stroke 0.22s ease;
+    }
+
+    /* Pedagogical HUD Atas Kanvas */
+    .stage-top-hud {
+      position: absolute;
+      top: clamp(8px, 1.5%, 16px);
+      left: clamp(10px, 1.6%, 20px);
+      right: clamp(10px, 1.6%, 20px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .assist-chip {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      font-size: clamp(10.5px, 0.88vw, 12.5px);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .assist-chip .dot-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary);
+    }
+
+    /* M3 Top Context Pill: [ Masalah ] -> [ Mekanisme Kode ] -> [ Hasil ] */
+    .m3-context-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-high);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      max-width: 64%;
+      overflow: hidden;
+    }
+
+    .ctx-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: clamp(9.5px, 0.78vw, 11.5px);
+      font-weight: 700;
+      white-space: nowrap;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .ctx-problem {
+      background: var(--md-sys-color-error-container);
+      color: var(--md-sys-color-on-error-container);
+    }
+
+    .ctx-mech {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+
+    .ctx-result {
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }
+
+    .ctx-arrow {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--md-sys-color-outline);
+    }
+
+    .start-audio-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: none;
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      font-family: inherit;
+      font-size: clamp(10.5px, 0.88vw, 12.5px);
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), opacity 0.25s ease;
+    }
+    .start-audio-pill:hover {
+      transform: scale(1.04);
+    }
+    .start-audio-pill.hidden-pill {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.92);
+    }
+
+    @media (max-width: 960px) {
+      .m3-context-pill {
+        display: none;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .top-bar, .stage-frame, .floating-toolbar-wrap {
+        width: 100% !important;
+      }
+      .top-meta-chip {
+        display: none;
+      }
+      .stage-frame {
+        border-radius: 20px;
+      }
+    }
+
+    /* Subtitle Bahasa Indonesia Mengambang */
+    .subtitle-dock {
+      position: absolute;
+      bottom: clamp(8px, 1.9%, 18px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94%, 960px);
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .subtitle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: clamp(6px, 0.95vh, 10px) clamp(14px, 1.8vw, 22px);
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      font-size: clamp(11px, 1.05vw, 14px);
+      font-weight: 600;
+      line-height: 1.36;
+      text-align: center;
+    }
+
+    /* =========================================================================
+       4. M3 FLOATING TOOLBAR & CONNECTED BUTTON GROUP
+       ========================================================================= */
+    .floating-toolbar-wrap {
+      width: min(100%, calc((100dvh - 132px) * (16 / 9)));
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+    }
+
+    .m3-floating-toolbar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-high);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    @media (max-width: 1080px) {
+      .m3-floating-toolbar {
+        border-radius: 22px;
+        padding: 8px 12px;
+      }
+    }
+
+    .m3-fab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: none;
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .m3-fab-pill:hover {
+      transform: scale(1.03);
+    }
+    .m3-fab-pill:active {
+      transform: scale(0.97);
+    }
+
+    .m3-connected-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .m3-chap-btn {
+      height: 33px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface-variant);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition:
+        padding 0.26s cubic-bezier(0.2, 1.25, 0.4, 1),
+        border-radius 0.26s cubic-bezier(0.2, 1.25, 0.4, 1),
+        background-color 0.2s ease,
+        color 0.2s ease;
+    }
+    .m3-chap-btn:first-child {
+      border-top-left-radius: 999px;
+      border-bottom-left-radius: 999px;
+    }
+    .m3-chap-btn:last-child {
+      border-top-right-radius: 999px;
+      border-bottom-right-radius: 999px;
+    }
+    .m3-chap-btn:hover {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+    .m3-chap-btn.active {
+      border-radius: 999px !important;
+      padding: 0 16px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      border-color: var(--md-sys-color-primary);
+    }
+
+    .scrubber-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 170px;
+      min-width: 140px;
+    }
+
+    .m3-track {
+      position: relative;
+      flex: 1;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-variant);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+
+    .m3-track-active {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary);
+      pointer-events: none;
+    }
+
+    .m3-stop-dot {
+      position: absolute;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--md-sys-color-on-surface-variant);
+      opacity: 0.65;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .m3-track-handle {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 6px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary);
+      border: 2px solid var(--md-sys-color-surface);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: height 0.15s ease;
+    }
+    .m3-track:hover .m3-track-handle {
+      height: 28px;
+    }
+
+    .time-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--md-sys-color-on-surface-variant);
+      white-space: nowrap;
+    }
+
+    .m3-segmented {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      border: 1px solid var(--md-sys-color-outline);
+      overflow: hidden;
+      background: var(--md-sys-color-surface-container);
+    }
+
+    .m3-seg-btn,
+    .m3-lang-btn {
+      height: 31px;
+      padding: 0 11px;
+      border: none;
+      border-right: 1px solid var(--md-sys-color-outline-variant);
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .m3-seg-btn:last-child,
+    .m3-lang-btn:last-child {
+      border-right: none;
+    }
+    .m3-seg-btn.active,
+    .m3-lang-btn.active {
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+    }
+
+    .icon-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .m3-icon-btn {
+      width: 33px;
+      height: 33px;
+      border-radius: 999px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface-container);
+      color: var(--md-sys-color-on-surface-variant);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .m3-icon-btn:hover {
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }
+    .m3-icon-btn .material-symbols-rounded {
+      font-size: 18px;
+    }
+
+    .svg-interactive {
+      cursor: pointer;
+    }
+    .svg-interactive:hover .hover-ring {
+      stroke: var(--md-sys-color-primary) !important;
+      stroke-width: 3px !important;
+    }
+
+    /* =========================================================================
+       5. M3 MODAL SIDE SHEET
+       ========================================================================= */
+    .sheet-scrim {
+      position: fixed;
+      inset: 0;
+      background: var(--md-sys-scrim);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 40;
+    }
+    .sheet-scrim.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .m3-side-sheet {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: min(450px, calc(100vw - 24px));
+      border-radius: 28px;
+      background: var(--md-sys-color-surface-container-low);
+      color: var(--md-sys-color-on-surface);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      display: flex;
+      flex-direction: column;
+      padding: 22px;
+      gap: 14px;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.36s cubic-bezier(0.2, 1.15, 0.35, 1), background-color 0.25s ease;
+      z-index: 50;
+      overflow-y: auto;
+      user-select: text;
+    }
+    .m3-side-sheet.open {
+      transform: translateX(0);
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sheet-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--md-sys-color-tertiary-container);
+      color: var(--md-sys-color-on-tertiary-container);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .sheet-title {
+      font-size: 19px;
+      font-weight: 800;
+      margin-top: 6px;
+      color: var(--md-sys-color-on-surface);
+    }
+
+    .sheet-desc {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .sheet-points {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: var(--md-sys-color-surface-container);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .sheet-code-wrap {
+      border-radius: 20px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      padding: 14px;
+      overflow-x: auto;
+    }
+
+    .sheet-code-wrap pre {
+      font-size: 11.5px;
+      line-height: 1.58;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-viewport">
+    <!-- =======================================================================
+         1. COMPACT M3 TOP APP BAR
+         ======================================================================= -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <span class="m3-badge-expressive">
+          <span class="material-symbols-rounded" style="font-size:15px;">auto_awesome</span>
+          M3 EXPRESSIVE
+        </span>
+        <h1 data-i18n="app.title" class="app-title">How Does Discord Know What Our AI Agents Are Doing in Orca?</h1>
+      </div>
+      <div class="top-meta-chip">
+        <span class="material-symbols-rounded" style="font-size:15px;">account_tree</span>
+        <span>orca-discord-presence • 75s Motion</span>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         2. 16:9 STAGE FRAME (VIEWBOX 1600 x 900)
+         ======================================================================= -->
+    <main class="stage-frame" id="stage-frame">
+
+      <!-- TOP PEDAGOGICAL HUD: Sub-Scene Chip + M3 Context Pill + Quick Start -->
+      <div class="stage-top-hud">
+        <div class="assist-chip" id="hud-chapter-chip">
+          <span class="dot-indicator"></span>
+          <span id="hud-chapter-text">Chapter 1A • Plain Signal</span>
+        </div>
+
+        <!-- M3 Top Context Pill: [ Masalah ] -> [ Mekanisme Kode ] -> [ Hasil ] -->
+        <div class="m3-context-pill" id="hud-context-pill" aria-label="Problem, mechanism, result chain" data-i18n-aria="ctx.aria">
+          <span class="ctx-badge ctx-problem" id="ctx-prob">⚠️ Event without agent name</span>
+          <span class="ctx-arrow">→</span>
+          <span class="ctx-badge ctx-mech mono" id="ctx-mech">agent.status.changed</span>
+          <span class="ctx-arrow">→</span>
+          <span class="ctx-badge ctx-result" id="ctx-res">✨ Only paneKey: "tab-1"</span>
+        </div>
+
+        <button type="button" class="start-audio-pill" id="btn-quick-start">
+          <span class="material-symbols-rounded" style="font-size:17px;">play_arrow</span>
+          <span data-i18n="btn.quickStart">Start Animation &amp; Sound (01:15)</span>
+        </button>
+      </div>
+
+      <!-- MASTER SVG CANVAS (VIEWBOX 1600 x 900) -->
+      <svg id="m3-canvas" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Clip untuk Pipa Tengah di Sub-Adegan 4B -->
+          <clipPath id="ipcTrainPipeClip">
+            <rect x="336" y="362" width="908" height="196" rx="34" />
+          </clipPath>
+
+          <!-- Clip untuk Area Sensor Minimal di Sub-Adegan 4A -->
+          <clipPath id="s4aProjClip">
+            <rect x="698" y="256" width="300" height="40" rx="10" />
+          </clipPath>
+          <clipPath id="s4aProgClip">
+            <rect x="698" y="336" width="300" height="40" rx="10" />
+          </clipPath>
+
+          <!-- Artwork Reusable: OMP (Oh My Pi) Tonal Rounded Box rx=20 -->
+          <g id="artOmp">
+            <rect x="-44" y="-44" width="88" height="88" rx="20"
+              style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <rect x="-26" y="-24" width="22" height="22" rx="6" style="fill: var(--md-sys-color-primary);" />
+            <rect x="2" y="-24" width="22" height="22" rx="6" style="fill: var(--md-sys-color-primary);" opacity="0.75" />
+            <rect x="-12" y="4" width="22" height="22" rx="6" style="fill: var(--md-sys-color-tertiary);" />
+            <circle cx="22" cy="18" r="7" style="fill: var(--md-sys-color-secondary);" />
+          </g>
+
+          <!-- Ikon Smart Toy Vektor Bersih -->
+          <g id="iconSmartToy">
+            <line x1="0" y1="-34" x2="0" y2="-22" style="stroke: currentColor; stroke-width: 5; stroke-linecap: round;" />
+            <circle cx="0" cy="-38" r="6" style="fill: currentColor;" />
+            <rect x="-28" y="-20" width="56" height="44" rx="14" style="fill: currentColor;" />
+            <circle cx="-11" cy="1" r="5.5" style="fill: var(--md-sys-color-surface);" />
+            <circle cx="11" cy="1" r="5.5" style="fill: var(--md-sys-color-surface);" />
+            <rect x="-36" y="-6" width="6" height="16" rx="3" style="fill: currentColor;" />
+            <rect x="30" y="-6" width="6" height="16" rx="3" style="fill: currentColor;" />
+          </g>
+        </defs>
+
+        <!-- Latar Tonal Lembut M3 -->
+        <g opacity="0.45" pointer-events="none">
+          <circle cx="1490" cy="120" r="185" style="fill: var(--md-sys-color-surface-container);" />
+          <circle cx="110" cy="805" r="205" style="fill: var(--md-sys-color-surface-container);" />
+        </g>
+
+        <!-- ===================================================================
+             BABAK 1 (0:00 - 0:15): HOOK TEKA-TEKI (FOKUS KIRI -> FOKUS KANAN + 3 CALLOUT)
+             =================================================================== -->
+        <g id="scene-1">
+          <!-- JALUR REL EKSPLISIT DI TENGAH (x=590 ke x=1010 pada y=435) -->
+          <g id="s1-rail-system">
+            <rect x="586" y="427" width="428" height="16" rx="8"
+              style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+            <line x1="595" y1="435" x2="1005" y2="435"
+              style="stroke: var(--md-sys-color-outline); stroke-width: 3; stroke-dasharray: 8 8;" />
+          </g>
+
+          <!-- KARTU KIRI: ORCA HOST (x: 70..590, y: 155..715) -->
+          <g id="s1-left-card" transform="translate(70, 155)">
+            <rect x="0" y="0" width="520" height="560" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+            <!-- Header -->
+            <rect x="28" y="28" width="50" height="50" rx="16" style="fill: var(--md-sys-color-primary-container);" />
+            <text x="53" y="61" text-anchor="middle" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">⌘</text>
+            <text x="94" y="49" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Orca Host</text>
+            <text x="94" y="72" class="svg-mono" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">event: agent.status.changed</text>
+
+            <!-- 4 Filter Chips -->
+            <g class="s1-chip" transform="translate(28, 104)">
+              <rect x="0" y="0" width="224" height="56" rx="28"
+                style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
+              <circle cx="30" cy="28" r="9" style="fill: var(--md-sys-color-primary);" />
+              <text x="50" y="34" class="svg-mono" font-size="17.5" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">✓ working</text>
+            </g>
+            <g class="s1-chip" transform="translate(268, 104)">
+              <rect x="0" y="0" width="224" height="56" rx="28"
+                style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+              <circle cx="30" cy="28" r="8" style="fill: var(--md-sys-color-error);" />
+              <text x="50" y="34" class="svg-mono" font-size="17.5" font-weight="600" style="fill: var(--md-sys-color-on-error-container);">blocked</text>
+            </g>
+            <g class="s1-chip" transform="translate(28, 174)">
+              <rect x="0" y="0" width="224" height="56" rx="28"
+                style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+              <circle cx="30" cy="28" r="8" style="fill: var(--md-sys-color-secondary);" />
+              <text x="50" y="34" class="svg-mono" font-size="17.5" font-weight="600" style="fill: var(--md-sys-color-on-secondary-container);">waiting</text>
+            </g>
+            <g class="s1-chip" transform="translate(268, 174)">
+              <rect x="0" y="0" width="224" height="56" rx="28"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+              <circle cx="30" cy="28" r="8" style="fill: var(--md-sys-color-outline);" />
+              <text x="50" y="34" class="svg-mono" font-size="17.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">done</text>
+            </g>
+
+            <!-- Wavy Linear Progress Indicator Aktif pada "working" -->
+            <g id="s1-working-wave-box" transform="translate(28, 256)">
+              <rect x="0" y="0" width="464" height="92" rx="20"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+              <text data-i18n="s1.wave" x="22" y="32" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-primary);">Sending "working" signal to Worker →</text>
+              <path data-wavy="true" data-x="22" data-y="62" data-w="420" data-amp="6" data-len="38"
+                fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 4; stroke-linecap: round;" />
+            </g>
+
+            <!-- Isi Payload Mentah -->
+            <g transform="translate(28, 372)">
+              <rect x="0" y="0" width="464" height="158" rx="20"
+                style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <text data-i18n="s1.rawHeader" x="22" y="34" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-surface-variant);">RAW PAYLOAD FROM ORCA HOST:</text>
+              <text x="22" y="70" class="svg-mono" font-size="16" font-weight="700" style="fill: var(--md-sys-color-on-surface);">{ paneKey: "tab-1", state: "working" }</text>
+              <rect x="22" y="96" width="356" height="36" rx="18" style="fill: var(--md-sys-color-error-container);" />
+              <text data-i18n="s1.noName" x="40" y="119" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-error-container);">✕ Plain! No agent name &amp; no logo</text>
+            </g>
+          </g>
+
+          <!-- KAPSUL ABU-ABU paneKey: "tab-1" DI ATAS JALUR REL (y=435, lebar=130 -> tepi kanan x+65) -->
+          <!-- Berangkat dari x=590, berhenti persis di x=676 menyentuh tepi kiri lencana ? (800 - 58 = 742; 676 + 65 = 741) -->
+          <g id="s1-panekey-pill" transform="translate(590, 435)" opacity="0">
+            <rect x="-65" y="-22" width="130" height="44" rx="22"
+              style="fill: var(--md-sys-color-surface-variant); stroke: var(--md-sys-color-outline); stroke-width: 2;" />
+            <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700"
+              style="fill: var(--md-sys-color-on-surface);">paneKey:"tab-1"</text>
+          </g>
+
+          <!-- LENCANA 8-LEAF SCALLOP TANDA TANYA DI TENGAH (cx=800, cy=435, r~58) -->
+          <g id="s1-mystery-badge" transform="translate(800, 435)">
+            <path class="scallop-shape"
+              style="fill: var(--md-sys-color-tertiary-container); stroke: var(--md-sys-color-tertiary); stroke-width: 2.5;" />
+            <text x="0" y="14" text-anchor="middle" font-size="40" font-weight="800"
+              style="fill: var(--md-sys-color-on-tertiary-container);">?</text>
+          </g>
+          <g id="s1-mystery-caption" transform="translate(800, 520)">
+            <rect x="-92" y="-16" width="184" height="32" rx="16" style="fill: var(--md-sys-color-surface-container-high);" />
+            <text data-i18n="s1.mystery" x="0" y="5" text-anchor="middle" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Identity Mystery</text>
+          </g>
+
+          <!-- KARTU KANAN: DISCORD RICH PRESENCE + 3 SEQUENTIAL CALLOUTS (x: 1010..1530, y: 155..715) -->
+          <g id="s1-right-card" transform="translate(1010, 155)">
+            <rect x="0" y="0" width="520" height="560" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+            <!-- Header -->
+            <rect x="28" y="28" width="202" height="36" rx="18" style="fill: var(--md-sys-color-primary);" />
+            <text x="129" y="51" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-primary);">DISCORD RICH PRESENCE</text>
+            <g transform="translate(464, 46)">
+              <path class="scallop-mini spin-slow" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+              <circle cx="0" cy="0" r="6" style="fill: var(--md-sys-color-primary);" />
+            </g>
+
+            <!-- Inner Card Discord -->
+            <g transform="translate(28, 88)">
+              <rect x="0" y="0" width="464" height="232" rx="24"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+              <!-- Artwork OMP + Highlight Ring Callout 1 -->
+              <g transform="translate(74, 116) scale(1.15)">
+                <use href="#artOmp" />
+              </g>
+              <rect id="s1-hl-1" x="16" y="58" width="116" height="116" rx="24" fill="none" opacity="0"
+                style="stroke: var(--md-sys-color-primary); stroke-width: 4;" />
+
+              <!-- Teks Details & State + Highlight Ring Callout 2 -->
+              <text x="150" y="62" font-size="12.5" font-weight="800" letter-spacing="0.05em" style="fill: var(--md-sys-color-primary);">PLAYING ORCA</text>
+              <text x="150" y="98" font-size="23" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Oh My Pi (OMP)</text>
+
+              <rect id="s1-hl-2" x="142" y="108" width="290" height="40" rx="12" fill="none" opacity="0"
+                style="stroke: var(--md-sys-color-tertiary); stroke-width: 3.5;" />
+              <text x="150" y="134" font-size="17" font-weight="700" style="fill: var(--md-sys-color-on-surface-variant);">Vibing · 1/1 working</text>
+
+              <rect x="150" y="162" width="172" height="36" rx="18"
+                style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+              <circle cx="172" cy="180" r="6" style="fill: var(--md-sys-color-primary);" />
+              <text x="188" y="185" class="svg-mono" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-secondary-container);">00:15 elapsed</text>
+            </g>
+
+            <!-- Kotak Keamanan Privasi Bawah + Highlight Ring Callout 3 -->
+            <g transform="translate(28, 342)">
+              <rect x="0" y="0" width="464" height="186" rx="22"
+                style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <rect id="s1-hl-3" x="-3" y="-3" width="470" height="192" rx="24" fill="none" opacity="0"
+                style="stroke: var(--md-sys-color-primary); stroke-width: 4;" />
+
+              <!-- 3 Sequential Numbered Callout Pills -->
+              <g id="s1-callout-1" transform="translate(18, 20)" opacity="0">
+                <rect x="0" y="0" width="428" height="42" rx="21" style="fill: var(--md-sys-color-surface);" />
+                <circle cx="24" cy="21" r="14" style="fill: var(--md-sys-color-primary);" />
+                <text x="24" y="26" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-primary);">1</text>
+                <text data-i18n="s1.q1" x="48" y="26" font-size="14.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">How does it know the Oh My Pi (OMP) logo &amp; name?</text>
+              </g>
+
+              <g id="s1-callout-2" transform="translate(18, 72)" opacity="0">
+                <rect x="0" y="0" width="428" height="42" rx="21" style="fill: var(--md-sys-color-surface);" />
+                <circle cx="24" cy="21" r="14" style="fill: var(--md-sys-color-tertiary);" />
+                <text x="24" y="26" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-primary);">2</text>
+                <text data-i18n="s1.q2" x="48" y="26" font-size="14.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">How does it know the fleet count "1/1 working"?</text>
+              </g>
+
+              <g id="s1-callout-3" transform="translate(18, 124)" opacity="0">
+                <rect x="0" y="0" width="428" height="42" rx="21" style="fill: var(--md-sys-color-surface);" />
+                <circle cx="24" cy="21" r="14" style="fill: var(--md-sys-color-secondary);" />
+                <text x="24" y="26" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-primary);">3</text>
+                <text data-i18n="s1.q3" x="48" y="26" font-size="14.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">How is the secret prompt still 100% safe?</text>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- ===================================================================
+             BABAK 2 (0:15 - 0:27): DUA SUB-ADEGAN BERSIH (2A RATE LIMIT & 2B IDLE 5M)
+             =================================================================== -->
+        <g id="scene-2" opacity="0" visibility="hidden">
+
+          <!-- SUB-ADEGAN 2A (0:15 - 0:21): BAR KUOTA 0/5 -> 5/5 & TUMBUKAN PRESISI PERISAI -->
+          <g id="s2-sub-a">
+            <!-- Panel Emitter Armada di Kiri (x: 80..440) -->
+            <g transform="translate(80, 195)">
+              <rect x="0" y="0" width="360" height="510" rx="28"
+                style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <rect x="26" y="28" width="172" height="34" rx="17" style="fill: var(--md-sys-color-secondary-container);" />
+              <text x="112" y="50" text-anchor="middle" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ARMADA EMITTER</text>
+              <text data-i18n="s2.burst" x="26" y="98" font-size="24" font-weight="800" style="fill: var(--md-sys-color-on-surface);">10 Back-to-Back Events</text>
+              <text data-i18n="s2.noBrakes" x="26" y="128" font-size="14" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">No brakes, every signal goes straight</text>
+              <text data-i18n="s2.calls" x="26" y="148" font-size="14" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">calling SET_ACTIVITY:</text>
+
+              <rect x="26" y="178" width="308" height="120" rx="20" style="fill: var(--md-sys-color-surface-container-high);" />
+              <text data-i18n="s2.ok" x="46" y="214" class="svg-mono" font-size="14" font-weight="700" style="fill: var(--md-sys-color-primary);">• Calls #1..#5 → Accepted</text>
+              <text data-i18n="s2.err" x="46" y="248" class="svg-mono" font-size="14" font-weight="700" style="fill: var(--md-sys-color-error);">• Calls #6..#10 → Dropped!</text>
+              <text data-i18n="s2.hardLimit" x="46" y="278" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Discord hard limit: 5 / 15 seconds</text>
+
+              <rect x="26" y="322" width="308" height="158" rx="20" style="fill: var(--md-sys-color-surface);" />
+              <text data-i18n="s2.noThrottle" x="46" y="358" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Without Throttling:</text>
+              <text data-i18n="s2.noThrottle1" x="46" y="388" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">The newest status gets rejected</text>
+              <text data-i18n="s2.noThrottle2" x="46" y="412" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">and the Discord card gets stuck showing</text>
+              <text data-i18n="s2.noThrottle3" x="46" y="436" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">stale data from the very first event.</text>
+            </g>
+
+            <!-- JALUR REL JELAS (x=440 ke x=1015 pada y=455) -->
+            <rect x="440" y="445" width="575" height="20" rx="10"
+              style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <line x1="450" y1="455" x2="1008" y2="455"
+              style="stroke: var(--md-sys-color-outline); stroke-width: 3; stroke-dasharray: 10 8;" />
+            <!-- Garis Batas Tumbukan Tepi Luar Perisai (x=1015) -->
+            <line x1="1015" y1="315" x2="1015" y2="595"
+              style="stroke: var(--md-sys-color-error); stroke-width: 2; stroke-dasharray: 5 5;" opacity="0.55" />
+
+            <!-- BAR KUOTA DISCORD DI ATAS PERISAI (cx=1210) -->
+            <g id="s2-quota-panel" transform="translate(960, 138)">
+              <rect id="s2-quota-card-bg" x="0" y="0" width="500" height="104" rx="24"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 2;" />
+              <text data-i18n="quota.title" x="26" y="36" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-surface);">DISCORD IPC QUOTA (15 SECONDS)</text>
+              <text id="s2-quota-label" x="474" y="36" text-anchor="end" class="svg-mono" font-size="15" font-weight="800"
+                style="fill: var(--md-sys-color-primary);">0/5 calls</text>
+              <!-- 5 Slot Segmen Bar Kuota -->
+              <rect x="26" y="54" width="448" height="26" rx="13" style="fill: var(--md-sys-color-surface-variant);" />
+              <rect id="s2-quota-fill" x="26" y="54" width="0" height="26" rx="13" style="fill: var(--md-sys-color-primary);" />
+            </g>
+
+            <!-- PERISAI ROUNDED OCTAGON (cx=1210, cy=455, radius=195 -> tepi kiri tepat di x=1015!) -->
+            <g id="s2-octagon-shield" transform="translate(1210, 455)">
+              <path id="s2-shield-path" class="octagon-shape"
+                style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-primary); stroke-width: 3.5;" />
+              <circle id="s2-shield-icon-bg" cx="0" cy="-56" r="32" style="fill: var(--md-sys-color-primary);" />
+              <line x1="-15" y1="-56" x2="15" y2="-56" style="stroke: var(--md-sys-color-on-primary); stroke-width: 6; stroke-linecap: round;" />
+              <text id="s2-shield-title" x="0" y="8" text-anchor="middle" font-size="24" font-weight="800"
+                style="fill: var(--md-sys-color-on-surface);">IPC Quota Gate</text>
+              <rect x="-98" y="28" width="196" height="36" rx="18" style="fill: var(--md-sys-color-error);" />
+              <text data-i18n="quota.max" x="0" y="51" text-anchor="middle" class="svg-mono" font-size="15" font-weight="700"
+                style="fill: var(--md-sys-color-on-error);">Max 5 / 15 seconds</text>
+              <text data-i18n="quota.excess" x="0" y="92" text-anchor="middle" font-size="13.5" font-weight="700"
+                style="fill: var(--md-sys-color-on-surface-variant);">Excess packets are rejected instantly</text>
+            </g>
+
+            <!-- Chip Pop-Up Penolakan Tepat di Titik Tumbukan -->
+            <g id="s2-reject-badge" transform="translate(885, 365)" opacity="0">
+              <rect x="-118" y="-22" width="236" height="44" rx="22"
+                style="fill: var(--md-sys-color-error); stroke: var(--md-sys-color-surface); stroke-width: 2;" />
+              <text data-i18n="s2.rejected" x="0" y="6" text-anchor="middle" font-size="14" font-weight="800"
+                style="fill: var(--md-sys-color-on-error);">🛑 Rejected: Rate Limit!</text>
+            </g>
+
+            <!-- 10 Kapsul Event (Lebar=170 -> half-width=85; saat pusat di x=930, tepi kanan = 930+85 = 1015 tepat di tepi perisai!) -->
+            <g id="s2-capsules-layer">
+              <!-- #1..#5 diterima -->
+              <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #1</text></g>
+              <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #2</text></g>
+              <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #3</text></g>
+              <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #4</text></g>
+              <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #5</text></g>
+              <!-- #6..#10 ditolak dan mental di x=930 -->
+              <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #6</text></g>
+              <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #7</text></g>
+              <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #8</text></g>
+              <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #9</text></g>
+              <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #10</text></g>
+            </g>
+          </g>
+
+          <!-- SUB-ADEGAN 2B (0:21 - 0:27): JAM IDLE 5 MENIT (KOORDINAT GLOBAL MURNI cx=460, cy=440) -->
+          <!-- PENTING: TIDAK ADA translate() PADA GRUP INDUK JAM AGAR svgOrigin: "460 440" 100% AKURAT -->
+          <g id="s2-sub-b" opacity="0" visibility="hidden">
+            <rect x="150" y="150" width="1300" height="575" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+            <!-- Judul Kartu Jam di Kiri -->
+            <text data-i18n="s2b.title" x="460" y="235" text-anchor="middle" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Orca Worker Quiet Limit</text>
+            <text data-i18n="s2b.sub" x="460" y="264" text-anchor="middle" font-size="14" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">No agent signal for a full 5 minutes</text>
+
+            <!-- LINGKARAN JAM GLOBAL MURNI BERPUSAT DI (460, 440) -->
+            <circle cx="460" cy="440" r="140"
+              style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 2.5;" />
+
+            <!-- 12 Garis Tick Jam di Sekeliling (460, 440) (Diisi otomatis via JS saat init) -->
+            <g id="s2-clock-ticks" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-linecap: round;"></g>
+
+            <!-- Cincin Progres Melingkar r=120 (Keliling = 2 * PI * 120 ≈ 754) -->
+            <circle cx="460" cy="440" r="120" fill="none"
+              style="stroke: var(--md-sys-color-surface-variant); stroke-width: 10;" />
+            <circle id="s2-idle-ring" cx="460" cy="440" r="120" fill="none"
+              stroke-dasharray="754" stroke-dashoffset="754" transform="rotate(-90 460 440)"
+              style="stroke: var(--md-sys-color-primary); stroke-width: 10; stroke-linecap: round;" />
+
+            <!-- JARUM PENDEK & JARUM PANJANG DENGAN PANGKAL PERSIS DI (460, 440) -->
+            <line id="s2-hour-hand" x1="460" y1="440" x2="460" y2="368"
+              style="stroke: var(--md-sys-color-secondary); stroke-width: 7; stroke-linecap: round;" />
+            <line id="s2-min-hand" x1="460" y1="440" x2="460" y2="338"
+              style="stroke: var(--md-sys-color-primary); stroke-width: 5.5; stroke-linecap: round;" />
+            <!-- Paku Poros Tengah (460, 440) -->
+            <circle cx="460" cy="440" r="10" style="fill: var(--md-sys-color-primary);" />
+            <circle cx="460" cy="440" r="4" style="fill: var(--md-sys-color-on-primary);" />
+
+            <!-- Angka Digital 00:00 -> 05:00 -->
+            <rect x="362" y="604" width="196" height="44" rx="22"
+              style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <text id="s2-digital-clock" x="460" y="632" text-anchor="middle" class="svg-mono" font-size="18" font-weight="800"
+              style="fill: var(--md-sys-color-on-secondary-container);">00:00 Idle</text>
+
+            <!-- MONITOR DETAK JANTUNG DI TENGAH (x: 640..900, y: 440) -->
+            <rect x="632" y="378" width="276" height="124" rx="22"
+              style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <text data-i18n="s2b.process" x="770" y="406" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800"
+              style="fill: var(--md-sys-color-on-surface-variant);">WORKER PROCESS</text>
+            <!-- Gelombang Aktif vs Garis Lurus Flatline -->
+            <path id="s2-heartbeat-alive"
+              d="M 652,452 L 702,452 L 718,420 L 736,482 L 756,412 L 774,474 L 790,452 L 822,452 L 836,428 L 852,470 L 866,452 L 888,452"
+              fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;" />
+            <line id="s2-heartbeat-flat" x1="652" y1="452" x2="888" y2="452" opacity="0"
+              style="stroke: var(--md-sys-color-outline); stroke-width: 4; stroke-linecap: round;" />
+
+            <!-- AVATAR WORKER 4-SIDED COOKIE DI KANAN (cx=1140, cy=420) -->
+            <g id="s2-worker-avatar" transform="translate(1140, 420)">
+              <path id="s2-cookie-active" class="cookie-shape"
+                style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+              <path id="s2-cookie-sleep" class="cookie-shape" opacity="0"
+                style="fill: var(--md-sys-color-surface-variant); stroke: var(--md-sys-color-outline); stroke-width: 2;" />
+              <g id="s2-toy-icon" style="color: var(--md-sys-color-on-primary-container);" transform="scale(1.35)">
+                <use href="#iconSmartToy" />
+              </g>
+            </g>
+
+            <!-- Lencana Hasil Reap di Bawah Avatar (cx=1140, cy=615) -->
+            <g id="s2-reap-chip" transform="translate(1140, 615)" opacity="0">
+              <rect x="-228" y="-26" width="456" height="52" rx="26"
+                style="fill: var(--md-sys-color-tertiary-container); stroke: var(--md-sys-color-tertiary); stroke-width: 1.5;" />
+              <text data-i18n="s2b.reap" x="0" y="6" text-anchor="middle" font-size="14.5" font-weight="800"
+                style="fill: var(--md-sys-color-on-tertiary-container);">💤 Worker Stopped by Orca (Saves 100% RAM)</text>
+            </g>
+          </g>
+        </g>
+
+        <!-- ===================================================================
+             BABAK 3 (0:27 - 0:42): SISTEM SPOTLIGHT 3 KARTU BENTO M3
+             =================================================================== -->
+        <g id="scene-3" opacity="0" visibility="hidden">
+
+          <!-- KARTU 1 (0:27 - 0:32): GERBANG #pendingEvents & BAR storage.get() -->
+          <g id="s3-card-1" transform="translate(64, 142)">
+            <rect x="0" y="0" width="472" height="572" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <rect x="20" y="20" width="432" height="92" rx="22" style="fill: var(--md-sys-color-primary-container);" />
+            <text data-i18n="s3.sol1" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-primary);">SOLUTION 01 • WHEN THE WORKER WAKES</text>
+            <text data-i18n="s3.gateTitle" x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">Gate #pendingEvents</text>
+
+            <!-- Bar Progres storage.get() 0% -> 100% -->
+            <g transform="translate(24, 134)">
+              <rect x="0" y="0" width="424" height="98" rx="20"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
+              <text x="20" y="32" class="svg-mono" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">storage.get("presence-state")</text>
+              <text id="s3-storage-pct" x="404" y="32" text-anchor="end" class="svg-mono" font-size="14" font-weight="800" style="fill: var(--md-sys-color-primary);">0%</text>
+              <rect x="20" y="52" width="384" height="22" rx="11" style="fill: var(--md-sys-color-surface-variant);" />
+              <rect id="s3-storage-bar" x="20" y="52" width="0" height="22" rx="11" style="fill: var(--md-sys-color-primary);" />
+            </g>
+
+            <!-- Arena Rel + Gerbang Vertikal + Kotak #state -->
+            <g transform="translate(24, 252)">
+              <rect x="0" y="0" width="424" height="196" rx="20"
+                style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <text id="s3-gate-status" x="20" y="30" class="svg-mono" font-size="12.5" font-weight="800"
+                style="fill: var(--md-sys-color-error);">🔒 GATE CLOSED (Waiting for Storage)</text>
+
+              <!-- Jalur Rel Horizontal (y=115) -->
+              <rect x="18" y="107" width="276" height="16" rx="8" style="fill: var(--md-sys-color-surface-container-high);" />
+              <line x1="24" y1="115" x2="290" y2="115" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-dasharray: 6 6;" />
+
+              <!-- Kotak Tujuan #state di Kanan (x: 294..406) -->
+              <rect id="s3-state-box" x="294" y="64" width="112" height="102" rx="18"
+                style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
+              <text x="350" y="108" text-anchor="middle" class="svg-mono" font-size="15" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">#state</text>
+              <text id="s3-state-count" x="350" y="132" text-anchor="middle" font-size="12" font-weight="700" style="fill: var(--md-sys-color-primary);">Ready</text>
+
+              <!-- 3 Kapsul Antrean (ev1, ev2, ev3) -->
+              <g id="s3-ev1" transform="translate(210, 115)" opacity="0">
+                <rect x="-28" y="-16" width="56" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+                <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ev1</text>
+              </g>
+              <g id="s3-ev2" transform="translate(144, 115)" opacity="0">
+                <rect x="-28" y="-16" width="56" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+                <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ev2</text>
+              </g>
+              <g id="s3-ev3" transform="translate(78, 115)" opacity="0">
+                <rect x="-28" y="-16" width="56" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+                <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ev3</text>
+              </g>
+
+              <!-- Palang Gerbang Vertikal di x=254 (Naik ke atas saat 100%) -->
+              <g id="s3-gate-bar" transform="translate(254, 56)">
+                <rect x="-7" y="0" width="14" height="114" rx="7" style="fill: var(--md-sys-color-error);" />
+              </g>
+            </g>
+
+            <!-- Catatan Pedagogis -->
+            <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
+            <text data-i18n="s3.sol1a" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">No Loss &amp; No Overwrite:</text>
+            <text data-i18n="s3.sol1b" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">New events enter in order right after rehydration.</text>
+          </g>
+
+          <!-- KARTU 2 (0:32 - 0:37): PIPA CABANG-Y (Y-SPLITTER) last-status.db -->
+          <g id="s3-card-2" transform="translate(564, 142)">
+            <rect x="0" y="0" width="472" height="572" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <rect x="20" y="20" width="432" height="92" rx="22" style="fill: var(--md-sys-color-secondary-container);" />
+            <text data-i18n="s3.sol2" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-secondary);">SOLUTION 02 • IDENTITY DETECTIVE</text>
+            <text x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">Y-Splitter last-status.db</text>
+
+            <!-- Arena Pipa Cabang-Y -->
+            <g transform="translate(24, 134)">
+              <rect x="0" y="0" width="424" height="314" rx="20"
+                style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+              <!-- Gambar Pipa Y-Splitter Jelas -->
+              <!-- Batang Kiri Masuk: (24, 155) -> (165, 155) -->
+              <path d="M 24,155 L 165,155" fill="none" style="stroke: var(--md-sys-color-surface-container-high); stroke-width: 24; stroke-linecap: round;" />
+              <!-- Cabang Atas Aman: (165, 155) -> (250, 78) -> (385, 78) -->
+              <path d="M 165,155 L 250,78 L 385,78" fill="none" style="stroke: var(--md-sys-color-primary-container); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round;" />
+              <!-- Cabang Bawah Buang: (165, 155) -> (250, 242) -> (345, 242) -->
+              <path d="M 165,155 L 250,242 L 345,242" fill="none" style="stroke: var(--md-sys-color-error-container); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round;" />
+
+              <!-- Garis Rel Putus-Putus di Dalam Pipa Y -->
+              <path d="M 30,155 L 165,155 L 250,78 L 375,78" fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 2.5; stroke-dasharray: 6 6;" />
+              <path d="M 165,155 L 250,242 L 340,242" fill="none" style="stroke: var(--md-sys-color-error); stroke-width: 2.5; stroke-dasharray: 6 6;" />
+
+              <!-- Kapsul Masuk paneKey di Kiri -->
+              <g id="s3-y-input" transform="translate(68, 155)" opacity="0">
+                <rect x="-46" y="-17" width="92" height="34" rx="17" style="fill: var(--md-sys-color-surface-variant); stroke: var(--md-sys-color-outline); stroke-width: 1.5;" />
+                <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-surface);">paneKey</text>
+              </g>
+
+              <!-- Node Kaca Pembesar Scanner di Titik Cabang (165, 155) -->
+              <g id="s3-scanner-node" transform="translate(165, 155)">
+                <circle cx="0" cy="0" r="32" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+                <circle cx="-3" cy="-3" r="11" fill="none" style="stroke: var(--md-sys-color-on-secondary-container); stroke-width: 3;" />
+                <line x1="5" y1="5" x2="14" y2="14" style="stroke: var(--md-sys-color-on-secondary-container); stroke-width: 3.5; stroke-linecap: round;" />
+              </g>
+
+              <!-- Output Cabang Atas: 8-Leaf Scallop OMP + Checking status -->
+              <g id="s3-y-out-safe" transform="translate(318, 78)" opacity="0">
+                <g transform="translate(-52, 0) scale(0.56)">
+                  <path class="scallop-shape spin-slow" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+                  <text x="0" y="7" text-anchor="middle" class="svg-mono" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">OMP</text>
+                </g>
+                <rect x="-14" y="-18" width="112" height="36" rx="18" style="fill: var(--md-sys-color-primary);" />
+                <text x="42" y="5" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-primary);">Checking...</text>
+              </g>
+
+              <!-- Chip Merah prompt Jatuh ke Cabang Bawah -->
+              <g id="s3-y-prompt" transform="translate(165, 155)" opacity="0">
+                <rect x="-44" y="-16" width="88" height="32" rx="16" style="fill: var(--md-sys-color-error);" />
+                <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-error);">prompt</text>
+              </g>
+
+              <!-- Kotak Tong Sampah di Ujung Cabang Bawah (358, 242) -->
+              <g transform="translate(362, 242)">
+                <rect x="-44" y="-28" width="88" height="56" rx="16"
+                  style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;" />
+                <text data-i18n="s3.trash" x="0" y="6" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-error-container);">🗑️ Trash</text>
+              </g>
+            </g>
+
+            <!-- Catatan Pedagogis -->
+            <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
+            <text data-i18n="s3.sol2a" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">SQLite Read-Only + .jsonl Tail 128 KiB:</text>
+            <text data-i18n="s3.sol2b" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Take the agent ID &amp; tool, drop the secret prompt text.</text>
+          </g>
+
+          <!-- KARTU 3 (0:37 - 0:42): KATUP LAJU 2 GERBANG SERI -->
+          <g id="s3-card-3" transform="translate(1064, 142)">
+            <rect x="0" y="0" width="472" height="572" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+            <rect x="20" y="20" width="432" height="92" rx="22" style="fill: var(--md-sys-color-tertiary-container);" />
+            <text data-i18n="s3.sol3" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-tertiary);">SOLUTION 03 • DOUBLE BRAKE</text>
+            <text data-i18n="s3.sol3t" x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">2 Serial Rate-Limit Gates</text>
+
+            <!-- Arena 2 Gerbang Seri -->
+            <g transform="translate(24, 134)">
+              <rect x="0" y="0" width="424" height="314" rx="20"
+                style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+              <!-- Jalur Rel Utama Horizontal (y=128) + Jalur Buang Kembar ke Bawah di Gerbang B (x=276) -->
+              <rect x="16" y="120" width="392" height="16" rx="8" style="fill: var(--md-sys-color-surface-container-high);" />
+              <line x1="22" y1="128" x2="398" y2="128" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-dasharray: 6 6;" />
+              <line x1="276" y1="128" x2="276" y2="245" style="stroke: var(--md-sys-color-error); stroke-width: 2.5; stroke-dasharray: 5 5;" />
+
+              <!-- GERBANG A (x=140, y=128): Debounce 1.5s & Jarak 4.0s -->
+              <g transform="translate(140, 52)">
+                <rect x="-62" y="-26" width="124" height="44" rx="14"
+                  style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
+                <text data-i18n="gate.a" x="0" y="-6" text-anchor="middle" font-size="11.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">GATE A</text>
+                <text x="0" y="11" text-anchor="middle" class="svg-mono" font-size="10.5" font-weight="700" style="fill: var(--md-sys-color-primary);">1.5s / Min 4.0s</text>
+              </g>
+              <circle cx="140" cy="128" r="24" style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+              <text x="140" y="133" text-anchor="middle" class="svg-mono" font-size="11" font-weight="800" style="fill: var(--md-sys-color-primary);">⏱️</text>
+
+              <!-- GERBANG B (x=276, y=128): Cek #lastPayload -->
+              <g transform="translate(276, 52)">
+                <rect x="-62" y="-26" width="124" height="44" rx="14"
+                  style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-secondary); stroke-width: 1.5;" />
+                <text data-i18n="gate.b" x="0" y="-6" text-anchor="middle" font-size="11.5" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">GATE B</text>
+                <text x="0" y="11" text-anchor="middle" class="svg-mono" font-size="10.5" font-weight="700" style="fill: var(--md-sys-color-secondary);">=== #lastPayload</text>
+              </g>
+              <rect x="252" y="104" width="48" height="48" rx="14"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-secondary); stroke-width: 3;" />
+              <text x="276" y="133" text-anchor="middle" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-surface);">🪞</text>
+
+              <!-- Kotak Buang Kembar di Bawah Gerbang B (276, 266) -->
+              <rect x="192" y="242" width="168" height="46" rx="16"
+                style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 1.5;" />
+              <text data-i18n="s3.dup" x="276" y="270" text-anchor="middle" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-error-container);">Duplicate → Cancel 🛑</text>
+
+              <!-- Badge Lolos IPC di Kanan Atas Ujung Rel -->
+              <g id="s3-ipc-ok-badge" transform="translate(362, 188)" opacity="0">
+                <rect x="-52" y="-18" width="104" height="36" rx="18" style="fill: var(--md-sys-color-primary);" />
+                <text data-i18n="s3.send" x="0" y="5" text-anchor="middle" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-primary);">Send IPC ✅</text>
+              </g>
+
+              <!-- 3 Kapsul Cepat Masuk Gerbang A -->
+              <circle id="s3-b1" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
+              <circle id="s3-b2" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
+              <circle id="s3-b3" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
+
+              <!-- Paket Gabungan 1 (Kembar -> Dibelokkan ke Bawah) -->
+              <g id="s3-pkt-dup" transform="translate(140, 128)" opacity="0">
+                <rect x="-26" y="-15" width="52" height="30" rx="15" style="fill: var(--md-sys-color-error);" />
+                <text data-i18n="s3.same" x="0" y="4" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-error);">same</text>
+              </g>
+
+              <!-- Paket Gabungan 2 (Berbeda -> Lolos ke IPC!) -->
+              <g id="s3-pkt-new" transform="translate(140, 128)" opacity="0">
+                <rect x="-26" y="-15" width="52" height="30" rx="15" style="fill: var(--md-sys-color-primary);" />
+                <text data-i18n="s3.new" x="0" y="4" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-primary);">new</text>
+              </g>
+            </g>
+
+            <!-- Catatan Pedagogis -->
+            <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
+            <text data-i18n="s3.saveT" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">Save Discord Quota:</text>
+            <text data-i18n="s3.saveB" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Merge 3 signals into 1, and hold duplicate payloads.</text>
+          </g>
+        </g>
+
+        <!-- ===================================================================
+             BABAK 4 (0:42 - 1:03): SUB-ADEGAN 4A (3 KARTU PRIVASI) & 4B (ZOOM PIPA IPC)
+             =================================================================== -->
+        <g id="scene-4" opacity="0" visibility="hidden">
+
+          <!-- SUB-ADEGAN 4A (0:42 - 0:53): 3 KARTU PRIVASI PROPORSIONAL (height=540) -->
+          <g id="s4-sub-a">
+            <!-- KARTU KIRI: FULL -->
+            <g id="s4-card-full" class="svg-interactive" data-priv-card="full" transform="translate(68, 152)">
+              <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
+                style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <rect x="26" y="26" width="112" height="38" rx="19" style="fill: var(--md-sys-color-secondary-container);" />
+              <text x="82" y="50" text-anchor="middle" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">FULL</text>
+              <text data-i18n="s4.fullDesc" x="154" y="50" font-size="14.5" font-weight="700" style="fill: var(--md-sys-color-on-surface-variant);">Open for Open-Source</text>
+
+              <rect x="26" y="88" width="418" height="256" rx="22"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <g transform="translate(78, 178) scale(0.92)"><use href="#artOmp" /></g>
+              <text x="142" y="138" font-size="18.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Oh My Pi (OMP) - my-app</text>
+              <text x="142" y="172" font-size="15" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Vibing · 1/1 working ·</text>
+              <text x="142" y="200" class="svg-mono" font-size="14.5" font-weight="700" style="fill: var(--md-sys-color-primary);">Checking status</text>
+              <rect x="142" y="226" width="154" height="32" rx="16" style="fill: var(--md-sys-color-primary-container);" />
+              <text x="219" y="247" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">00:15 elapsed</text>
+
+              <rect x="26" y="368" width="418" height="106" rx="18" style="fill: var(--md-sys-color-surface);" />
+              <text data-i18n="s4.fullP1" x="46" y="402" font-size="14" font-weight="700" style="fill: var(--md-sys-color-on-surface);">• Shows workspace &amp; tool progress</text>
+              <text data-i18n="s4.fullP2" x="46" y="430" font-size="14" font-weight="700" style="fill: var(--md-sys-color-primary);">• Chat prompts are never read</text>
+              <text data-i18n="s4.fullInspect" x="235" y="508" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-primary);">Click to inspect Full JSON ↗</text>
+            </g>
+
+            <!-- KARTU TENGAH: MINIMAL (DEFAULT AMAN + PITA SENSOR LIVE) -->
+            <g id="s4-card-minimal" class="svg-interactive" data-priv-card="minimal" transform="translate(565, 152)">
+              <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
+                style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2.5;" />
+              <rect x="26" y="26" width="204" height="38" rx="19" style="fill: var(--md-sys-color-primary);" />
+              <text x="128" y="50" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary);">★ MINIMAL (DEFAULT)</text>
+              <text data-i18n="s4.minDesc" x="244" y="50" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">Auto-Redaction</text>
+
+              <rect x="26" y="88" width="418" height="256" rx="22"
+                style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <g transform="translate(78, 178) scale(0.92)"><use href="#artOmp" /></g>
+
+              <!-- Baris 1: "Oh My Pi (OMP)" + "- my-app" yang akan disapu pita sensor -->
+              <text x="142" y="132" font-size="18.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Oh My Pi (OMP)</text>
+
+              <!-- Baris 2: "Vibing · 1/1 working" -->
+              <text x="142" y="172" font-size="15.5" font-weight="700" style="fill: var(--md-sys-color-on-surface-variant);">Vibing · 1/1 working</text>
+
+              <rect x="142" y="254" width="154" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container);" />
+              <text x="219" y="275" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-secondary-container);">00:15 elapsed</text>
+
+              <rect x="26" y="368" width="418" height="106" rx="18" style="fill: var(--md-sys-color-surface);" />
+              <text data-i18n="s4.minP1" x="46" y="402" font-size="14" font-weight="700" style="fill: var(--md-sys-color-on-surface);">• Folder name, branch &amp; bot are redacted</text>
+              <text data-i18n="s4.minP2" x="46" y="430" font-size="14" font-weight="700" style="fill: var(--md-sys-color-primary);">• Safe for client repos &amp; private work</text>
+              <text data-i18n="s4.minInspect" x="235" y="508" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">Click to inspect Minimal JSON ↗</text>
+            </g>
+
+            <!-- ELEMEN ANIMASI SENSOR DI KOORDINAT GLOBAL UNTUK KARTU MINIMAL -->
+            <!-- Target 1: Nama Proyek "- my-app" -> "🔒 Proyek Disensor" (y=292..326) -->
+            <g id="s4a-raw-proj" pointer-events="none">
+              <text x="862" y="284" font-size="18" font-weight="800" style="fill: var(--md-sys-color-error);">- my-app</text>
+            </g>
+            <g id="s4a-lock-proj" transform="translate(912, 278)" opacity="0" pointer-events="none">
+              <rect x="-66" y="-15" width="132" height="30" rx="15" style="fill: var(--md-sys-color-tertiary-container);" />
+              <text data-i18n="s4.lockProj" x="0" y="5" text-anchor="middle" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">🔒 Redacted</text>
+            </g>
+            <g clip-path="url(#s4aProjClip)" pointer-events="none">
+              <rect id="s4a-sweep-1" x="560" y="260" width="130" height="36" rx="10" style="fill: var(--md-sys-color-primary);" />
+            </g>
+
+            <!-- Target 2: Progres Tool "Checking status" -> "🔒 Tool Disensor" (y=346..380) -->
+            <g id="s4a-raw-prog" pointer-events="none">
+              <text x="707" y="362" class="svg-mono" font-size="14.5" font-weight="700" style="fill: var(--md-sys-color-error);">· Checking status</text>
+            </g>
+            <g id="s4a-lock-prog" transform="translate(794, 357)" opacity="0" pointer-events="none">
+              <rect x="-88" y="-15" width="176" height="30" rx="15" style="fill: var(--md-sys-color-tertiary-container);" />
+              <text data-i18n="s4.lockProg" x="0" y="5" text-anchor="middle" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">🔒 Progress Redacted</text>
+            </g>
+            <g clip-path="url(#s4aProgClip)" pointer-events="none">
+              <rect id="s4a-sweep-2" x="560" y="340" width="130" height="36" rx="10" style="fill: var(--md-sys-color-primary);" />
+            </g>
+
+            <!-- KARTU KANAN: OFF -->
+            <g id="s4-card-off" class="svg-interactive" data-priv-card="off" transform="translate(1062, 152)">
+              <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
+                style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <rect x="26" y="26" width="96" height="38" rx="19" style="fill: var(--md-sys-color-tertiary-container);" />
+              <text x="74" y="50" text-anchor="middle" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">OFF</text>
+              <text data-i18n="s4.offDesc" x="138" y="50" font-size="14.5" font-weight="700" style="fill: var(--md-sys-color-on-surface-variant);">Remove Card Instantly</text>
+
+              <rect x="26" y="88" width="418" height="256" rx="22"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <circle cx="235" cy="175" r="36" style="fill: var(--md-sys-color-surface-variant);" />
+              <line x1="217" y1="175" x2="253" y2="175" style="stroke: var(--md-sys-color-on-surface-variant); stroke-width: 5; stroke-linecap: round;" />
+              <text x="235" y="244" text-anchor="middle" class="svg-mono" font-size="20" font-weight="800" style="fill: var(--md-sys-color-on-surface);">activity: null</text>
+              <text data-i18n="s4.offNote" x="235" y="274" text-anchor="middle" font-size="14" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">SET_ACTIVITY clears the status</text>
+
+              <rect x="26" y="368" width="418" height="106" rx="18" style="fill: var(--md-sys-color-surface);" />
+              <text data-i18n="s4.offP1" x="46" y="402" font-size="14" font-weight="700" style="fill: var(--md-sys-color-on-surface);">• buildActivity() returns null right away</text>
+              <text data-i18n="s4.offP2" x="46" y="430" font-size="14" font-weight="700" style="fill: var(--md-sys-color-tertiary);">• Discord profile is cleared without closing Orca</text>
+              <text data-i18n="s4.offInspect" x="235" y="508" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-primary);">Click to inspect Off JSON ↗</text>
+            </g>
+          </g>
+
+          <!-- SUB-ADEGAN 4B (0:53 - 1:03): DIAGRAM PENUH PIPA LOKAL discord-ipc-0 -->
+          <g id="s4-sub-b" opacity="0" visibility="hidden">
+            <rect x="64" y="138" width="1472" height="585" rx="28"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+
+            <!-- Judul Diagram IPC -->
+            <rect x="96" y="168" width="232" height="36" rx="18" style="fill: var(--md-sys-color-primary-container);" />
+            <text x="212" y="191" text-anchor="middle" class="svg-mono" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">LOCAL BINARY SOCKET</text>
+            <text data-i18n="s4b.title" x="348" y="192" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Local discord-ipc-0 Pipe (No HTTP Internet)</text>
+
+            <!-- KIRI: MESIN PENGEMAS encodeFrame() (x: 96..336) -->
+            <g transform="translate(96, 238)">
+              <rect x="0" y="0" width="240" height="446" rx="24"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <text data-i18n="s4b.packer" x="120" y="42" text-anchor="middle" font-size="15" font-weight="800" style="fill: var(--md-sys-color-primary);">1. PACKER ENGINE</text>
+              <text x="120" y="66" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-surface);">encodeFrame(1, json)</text>
+
+              <!-- Kartu JSON Mentah yang Masuk ke Pengemas -->
+              <g id="s4b-raw-json" transform="translate(120, 185)">
+                <rect x="-92" y="-56" width="184" height="112" rx="18"
+                  style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
+                <text x="0" y="-20" text-anchor="middle" class="svg-mono" font-size="13" font-weight="800" style="fill: var(--md-sys-color-primary);">JSON UTF-8</text>
+                <text x="0" y="6" text-anchor="middle" class="svg-mono" font-size="12" font-weight="600" style="fill: var(--md-sys-color-on-surface);">cmd: SET_ACTIVITY</text>
+                <text x="0" y="28" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-secondary);">142 Bytes</text>
+              </g>
+
+              <rect x="20" y="316" width="200" height="104" rx="16" style="fill: var(--md-sys-color-surface);" />
+              <text data-i18n="s4b.header" x="120" y="348" text-anchor="middle" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">Attach 8-Byte Header</text>
+              <text x="120" y="372" text-anchor="middle" class="svg-mono" font-size="11.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">writeInt32LE(op, 0)</text>
+              <text x="120" y="394" text-anchor="middle" class="svg-mono" font-size="11.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">writeInt32LE(142, 4)</text>
+            </g>
+
+            <!-- TENGAH: SILINDER PIPA BESAR discord-ipc-0 (x: 336..1244, y: 362..558) -->
+            <rect x="336" y="362" width="908" height="196" rx="34"
+              style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-primary); stroke-width: 2.5;" />
+            <text x="790" y="344" text-anchor="middle" class="svg-mono" font-size="14" font-weight="800" style="fill: var(--md-sys-color-primary);">
+              \\\\?\\pipe\\discord-ipc-0  •  /run/user/1000/discord-ipc-0  •  $TMPDIR/discord-ipc-0
+            </text>
+
+            <!-- Rel & Gelombang di Dalam Pipa -->
+            <line x1="356" y1="460" x2="1224" y2="460" style="stroke: var(--md-sys-color-outline-variant); stroke-width: 4; stroke-dasharray: 12 10;" />
+            <path data-wavy="true" data-x="360" data-y="524" data-w="860" data-amp="6" data-len="44"
+              fill="none" opacity="0.45" style="stroke: var(--md-sys-color-primary); stroke-width: 3.5; stroke-linecap: round;" />
+
+            <!-- GERBONG BINER 3 SEKAT JELAS DI DALAM PIPA -->
+            <g clip-path="url(#ipcTrainPipeClip)">
+              <g id="s4b-binary-train" transform="translate(-260, 456)">
+                <rect x="0" y="-64" width="586" height="128" rx="28"
+                  style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+
+                <!-- Sekat 1: [ 4B Opcode: 1 ] -->
+                <rect x="12" y="-50" width="166" height="100" rx="20" style="fill: var(--md-sys-color-primary);" />
+                <text x="95" y="-8" text-anchor="middle" class="svg-mono" font-size="15.5" font-weight="800" style="fill: var(--md-sys-color-on-primary);">4B Opcode: 1</text>
+                <text x="95" y="18" text-anchor="middle" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-primary);">FRAME (Int32LE)</text>
+
+                <!-- Sekat 2: [ 4B Length: 142 ] -->
+                <rect x="188" y="-50" width="174" height="100" rx="20" style="fill: var(--md-sys-color-tertiary-container);" />
+                <text x="275" y="-8" text-anchor="middle" class="svg-mono" font-size="15.5" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">4B Length: 142</text>
+                <text data-i18n="s4b.size" x="275" y="18" text-anchor="middle" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-tertiary-container);">JSON Byte Size</text>
+
+                <!-- Sekat 3: [ JSON SET_ACTIVITY ] -->
+                <rect x="372" y="-50" width="202" height="100" rx="20" style="fill: var(--md-sys-color-secondary-container);" />
+                <text x="473" y="-8" text-anchor="middle" class="svg-mono" font-size="15" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">JSON SET_ACTIVITY</text>
+                <text data-i18n="s4b.whole" x="473" y="18" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-secondary-container);">142 Bytes, Whole</text>
+              </g>
+            </g>
+
+            <!-- KANAN: DISCORD DESKTOP & createFrameDecoder() (x: 1244..1504) -->
+            <g transform="translate(1244, 238)">
+              <rect x="0" y="0" width="260" height="446" rx="24"
+                style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
+              <text x="130" y="42" text-anchor="middle" font-size="15" font-weight="800" style="fill: var(--md-sys-color-primary);">2. DISCORD DESKTOP</text>
+              <text x="130" y="66" text-anchor="middle" class="svg-mono" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">createFrameDecoder()</text>
+
+              <!-- 3 Indikator Pembacaan Sekat Berurutan -->
+              <g id="s4b-step-1" transform="translate(20, 104)" opacity="0.32">
+                <rect x="0" y="0" width="220" height="86" rx="18"
+                  style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
+                <text data-i18n="s4b.r1" x="18" y="34" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">1. Read Opcode = 1</text>
+                <text data-i18n="s4b.r1b" x="18" y="58" class="svg-mono" font-size="12" font-weight="600" style="fill: var(--md-sys-color-primary);">Type: FRAME command</text>
+              </g>
+
+              <g id="s4b-step-2" transform="translate(20, 206)" opacity="0.32">
+                <rect x="0" y="0" width="220" height="86" rx="18"
+                  style="fill: var(--md-sys-color-tertiary-container); stroke: var(--md-sys-color-tertiary); stroke-width: 2;" />
+                <text data-i18n="s4b.r2" x="18" y="34" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">2. Read Size 142 B</text>
+                <text data-i18n="s4b.r2b" x="18" y="58" class="svg-mono" font-size="12" font-weight="600" style="fill: var(--md-sys-color-tertiary);">Wait for 8+142 bytes to arrive</text>
+              </g>
+
+              <g id="s4b-step-3" transform="translate(20, 308)" opacity="0.32">
+                <rect x="0" y="0" width="220" height="106" rx="18"
+                  style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 2.5;" />
+                <text data-i18n="s4b.r3" x="18" y="36" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">3. Parse Whole JSON! ✅</text>
+                <text data-i18n="s4b.r3b" x="18" y="62" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-primary);">Discord profile instantly</text>
+                <text data-i18n="s4b.r3c" x="18" y="82" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-primary);">shows the activity card!</text>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- ===================================================================
+             BABAK 5 (1:03 - 1:15): ORBIT TRIGONOMETRI ELIPS TEGAK LURUS (rx=500, ry=235)
+             =================================================================== -->
+        <g id="scene-5" opacity="0" visibility="hidden">
+          <!-- Lintasan Elips Halus Berpusat di (800, 455) -->
+          <ellipse cx="800" cy="455" rx="500" ry="235" fill="none"
+            style="stroke: var(--md-sys-color-outline-variant); stroke-width: 2; stroke-dasharray: 10 10;" />
+
+          <!-- 6 Garis Konektor Dinamis (x2 & y2 diperbarui setiap frame via Math.cos/sin) -->
+          <g id="s5-orbit-lines" style="stroke: var(--md-sys-color-outline); stroke-width: 2.2;">
+            <line class="s5-conn-line" x1="800" y1="455" x2="800" y2="220" />
+            <line class="s5-conn-line" x1="800" y1="455" x2="1233" y2="337" />
+            <line class="s5-conn-line" x1="800" y1="455" x2="1233" y2="572" />
+            <line class="s5-conn-line" x1="800" y1="455" x2="800" y2="690" />
+            <line class="s5-conn-line" x1="800" y1="455" x2="367" y2="572" />
+            <line class="s5-conn-line" x1="800" y1="455" x2="367" y2="337" />
+          </g>
+
+          <!-- Hub Pusat 4-Sided Cookie di (800, 455) -->
+          <g id="s5-hub" transform="translate(800, 455)">
+            <path id="s5-hub-cookie" class="cookie-large"
+              style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
+            <text x="0" y="-12" text-anchor="middle" class="svg-mono" font-size="18.5" font-weight="800"
+              style="fill: var(--md-sys-color-on-primary-container);">orca-discord</text>
+            <text x="0" y="14" text-anchor="middle" class="svg-mono" font-size="18.5" font-weight="800"
+              style="fill: var(--md-sys-color-on-primary-container);">-presence</text>
+            <rect x="-92" y="34" width="184" height="30" rx="15" style="fill: var(--md-sys-color-primary);" />
+            <text data-i18n="s5.hint" x="0" y="54" text-anchor="middle" font-size="11.5" font-weight="800" style="fill: var(--md-sys-color-on-primary);">Click a capsule for code</text>
+          </g>
+
+          <!-- 6 KAPSUL MODUL TEGAK LURUS (TIDAK PERNAH DIPUTAR, HANYA TRANSLATE x,y) -->
+          <g class="s5-mod-card svg-interactive" data-module="main.mts" data-idx="0">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-primary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">01</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">main.mts</text>
+            <text data-i18n="s5.m1" x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Worker 5m &amp; rate valve</text>
+          </g>
+
+          <g class="s5-mod-card svg-interactive" data-module="agent-identity.mts" data-idx="1">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-secondary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">02</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">agent-identity.mts</text>
+            <text data-i18n="s5.m2" x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">SQLite &amp; .jsonl tail 128KB</text>
+          </g>
+
+          <g class="s5-mod-card svg-interactive" data-module="orca-sessions.mts" data-idx="2">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-tertiary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">03</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">orca-sessions.mts</text>
+            <text x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">CLI agent list &amp; bot chats</text>
+          </g>
+
+          <g class="s5-mod-card svg-interactive" data-module="presence-model.mts" data-idx="3">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-primary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">04</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">presence-model.mts</text>
+            <text data-i18n="s5.m4" x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Pure functions &amp; privacy filter</text>
+          </g>
+
+          <g class="s5-mod-card svg-interactive" data-module="socket-path.mts" data-idx="4">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-secondary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">05</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">socket-path.mts</text>
+            <text data-i18n="s5.m5" x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Cross-OS IPC pipe tracker</text>
+          </g>
+
+          <g class="s5-mod-card svg-interactive" data-module="discord-ipc.mts" data-idx="5">
+            <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
+              style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
+            <circle cx="-126" cy="0" r="28" style="fill: var(--md-sys-color-tertiary-container);" />
+            <text x="-126" y="6" text-anchor="middle" class="svg-mono" font-size="16" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">06</text>
+            <text x="-84" y="-5" class="svg-mono" font-size="17" font-weight="800" style="fill: var(--md-sys-color-on-surface);">discord-ipc.mts</text>
+            <text data-i18n="s5.m6" x="-84" y="18" font-size="12.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">8-Byte LE binary framing</text>
+          </g>
+        </g>
+
+      </svg>
+
+      <!-- FLOATING INDONESIAN SUBTITLE DOCK -->
+      <div class="subtitle-dock">
+        <div class="subtitle-pill">
+          <span class="material-symbols-rounded" style="font-size:18px; color: var(--md-sys-color-primary);">subtitles</span>
+          <span id="subtitle-text">On the left, Orca Host only emits a "working" status, but its signal carries just the bare paneKey: "tab-1".</span>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- =======================================================================
+         3. M3 FLOATING TOOLBAR AT BOTTOM
+         ======================================================================= -->
+    <footer class="floating-toolbar-wrap">
+      <div class="m3-floating-toolbar">
+
+        <!-- FAB Pill Play/Pause -->
+        <button type="button" class="m3-fab-pill" id="btn-play-pause" aria-label="Play or Pause" data-i18n-aria="btn.playPause">
+          <span class="material-symbols-rounded" id="play-icon" style="font-size:20px;">play_arrow</span>
+          <span id="play-label">Play</span>
+        </button>
+
+        <!-- Shape-Shifting Connected Button Group -->
+        <div class="m3-connected-group" role="tablist" aria-label="Choose chapter" data-i18n-aria="chap.group">
+          <button data-i18n="chap.1" type="button" class="m3-chap-btn active" data-chap="1" data-seek="0">1. Hook</button>
+          <button data-i18n="chap.2" type="button" class="m3-chap-btn" data-chap="2" data-seek="15">2. Idle 5m</button>
+          <button data-i18n="chap.3" type="button" class="m3-chap-btn" data-chap="3" data-seek="27">3. Kitchen</button>
+          <button data-i18n="chap.4" type="button" class="m3-chap-btn" data-chap="4" data-seek="42">4. Privacy &amp; IPC</button>
+          <button data-i18n="chap.5" type="button" class="m3-chap-btn" data-chap="5" data-seek="63">5. Modules</button>
+        </div>
+
+        <!-- M3 Track Scrubber with Stop-Dots -->
+        <div class="scrubber-cluster">
+          <div class="m3-track" id="scrubber-track" role="slider" aria-label="75-second timeline" data-i18n-aria="timeline.label" aria-valuemin="0" aria-valuemax="75" aria-valuenow="0">
+            <div class="m3-track-active" id="scrubber-fill"></div>
+            <span class="m3-stop-dot" style="left: 0%"></span>
+            <span class="m3-stop-dot" style="left: 20%"></span>
+            <span class="m3-stop-dot" style="left: 36%"></span>
+            <span class="m3-stop-dot" style="left: 56%"></span>
+            <span class="m3-stop-dot" style="left: 84%"></span>
+            <span class="m3-stop-dot" style="left: 99.5%"></span>
+            <div class="m3-track-handle" id="scrubber-handle"></div>
+          </div>
+          <span class="time-label mono" id="time-readout">0:00 / 1:15</span>
+        </div>
+
+        <!-- Segmented Privacy Switcher -->
+        <div class="m3-segmented" role="group" aria-label="Privacy mode test" data-i18n-aria="privacy.group">
+          <button type="button" class="m3-seg-btn" data-priv="full">Full</button>
+          <button type="button" class="m3-seg-btn active" data-priv="minimal">
+            <span class="material-symbols-rounded" style="font-size:14px;">check</span>Minimal
+          </button>
+          <button type="button" class="m3-seg-btn" data-priv="off">Off</button>
+        </div>
+
+        <!-- Icon Actions -->
+        <div class="icon-actions">
+          <button type="button" class="m3-icon-btn" id="btn-replay" title="Replay from 0:00" data-i18n-title="replay.title" aria-label="Replay from start" data-i18n-aria="replay.aria">
+            <span class="material-symbols-rounded">replay</span>
+          </button>
+          <button type="button" class="m3-icon-btn" id="btn-mute" title="UI sound on / muted" data-i18n-title="sound.title" aria-label="Toggle sound" data-i18n-aria="sound.aria">
+            <span class="material-symbols-rounded" id="mute-icon">volume_up</span>
+          </button>
+          <button type="button" class="m3-icon-btn" id="btn-theme" title="Switch Light / Dark M3 theme" data-i18n-title="theme.title" aria-label="Toggle theme" data-i18n-aria="theme.aria">
+            <span class="material-symbols-rounded" id="theme-icon">dark_mode</span>
+          </button>
+        </div>
+
+        <!-- Language switch: EN (default) | ID -->
+        <div class="m3-segmented m3-lang-switch" role="group" aria-label="Language" data-i18n-aria="lang.group">
+          <button type="button" class="m3-lang-btn active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="m3-lang-btn" data-lang="id" aria-pressed="false">ID</button>
+        </div>
+
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================================
+       4. M3 MODAL SIDE SHEET
+       ========================================================================= -->
+  <div class="sheet-scrim" id="sheet-scrim"></div>
+  <aside class="m3-side-sheet" id="side-sheet" aria-hidden="true">
+    <div class="sheet-header">
+      <div>
+        <span data-i18n="sheet.tag" class="sheet-tag" id="sheet-tag">ARCHITECTURE MODULE</span>
+        <h2 class="sheet-title mono" id="sheet-title">src/main.mts</h2>
+      </div>
+      <button type="button" class="m3-icon-btn" id="btn-close-sheet" aria-label="Close panel" data-i18n-aria="sheet.close">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+
+    <p class="sheet-desc" id="sheet-desc"></p>
+    <div class="sheet-points" id="sheet-points"></div>
+    <div class="sheet-code-wrap">
+      <pre class="mono" id="sheet-code"></pre>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       SCRIPT UTAMA: GEOMETRI M3, TRIGONOMETRI ORBIT, AUDIO, & GSAP TIMELINE 75S
+       ========================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      const TOTAL_DURATION = 75;
+
+      // =======================================================================
+      // 0. KAMUS BAHASA (EN default, ID opsional) & helper t()
+      // =======================================================================
+      const I18N = {
+        en: {
+          'doc.title': 'How Does Discord Know What Our AI Agents Are Doing in Orca? — M3 Expressive Explainer',
+          'app.title': 'How Does Discord Know What Our AI Agents Are Doing in Orca?',
+          'ctx.aria': 'Problem, mechanism, result chain',
+          'btn.quickStart': 'Start Animation & Sound (01:15)',
+          'btn.play': 'Play',
+          'btn.pause': 'Pause',
+          'btn.playPause': 'Play or Pause',
+          'chap.group': 'Choose chapter',
+          'chap.1': '1. Hook',
+          'chap.2': '2. Idle 5m',
+          'chap.3': '3. Kitchen',
+          'chap.4': '4. Privacy & IPC',
+          'chap.5': '5. Modules',
+          'timeline.label': '75-second timeline',
+          'privacy.group': 'Privacy mode test',
+          'replay.title': 'Replay from 0:00',
+          'replay.aria': 'Replay from start',
+          'sound.title': 'UI sound on / muted',
+          'sound.aria': 'Toggle sound',
+          'theme.title': 'Switch Light / Dark M3 theme',
+          'theme.aria': 'Toggle theme',
+          'sheet.close': 'Close panel',
+          'sheet.tag': 'ARCHITECTURE MODULE',
+          'lang.group': 'Language',
+
+          'sc1.chip': 'Chapter 1A • Plain Signal',
+          'sc1.prob': '⚠️ Event without agent name',
+          'sc1.res': '✨ Only paneKey: "tab-1"',
+          'sc2.chip': 'Chapter 1B • 3 Key Questions',
+          'sc2.prob': '❓ Raw signal has little info',
+          'sc2.res': '🎯 OMP logo, fleet & safety',
+          'sc3.chip': 'Chapter 2A • Discord Rate Limit',
+          'sc3.prob': '🛑 Flood of 10 back-to-back events',
+          'sc3.mech': 'Limit 5 calls / 15s',
+          'sc3.res': '💥 Events #6–#10 Rejected!',
+          'sc4.chip': 'Chapter 2B • Idle Reap 5 Min',
+          'sc4.prob': '💤 Agent silent for 05:00 min',
+          'sc4.res': '🪶 Stopped (Saves 100% RAM)',
+          'sc5.chip': 'Chapter 3A • #pendingEvents Gate',
+          'sc5.prob': '⚠️ Event arrives while reading disk',
+          'sc5.res': '✅ #state order intact',
+          'sc6.chip': 'Chapter 3B • Y-Splitter Identity',
+          'sc6.prob': '🔍 Find the agent without leaking the prompt',
+          'sc6.res': '🛡️ OMP kept, prompt dropped',
+          'sc7.chip': 'Chapter 3C • 2 Rate Valve Gates',
+          'sc7.prob': '⚡ Spam & duplicate payloads',
+          'sc7.res': '🚀 Saves Discord IPC quota',
+          'sc8.chip': 'Chapter 4A • 3 Privacy Mode Filter',
+          'sc8.prob': '🔒 Client repo names are sensitive',
+          'sc8.res': '✨ Minimal redacts project & tool',
+          'sc9.chip': 'Chapter 4B • discord-ipc-0 Binary Pipe',
+          'sc9.prob': '🔌 Send locally, no internet',
+          'sc9.res': '🎮 Read by createFrameDecoder()',
+          'sc10.chip': 'Chapter 5 • Orbit of 6 Code Modules',
+          'sc10.prob': '🧩 0 external dependencies',
+          'sc10.mech': '6 Pure TypeScript Modules',
+          'sc10.res': '👆 Click a capsule to see the code',
+
+          'sub.01': 'On the left, Orca Host only emits a "working" status, but its signal carries just the bare paneKey: "tab-1".',
+          'sub.02': 'The paneKey capsule slides along the rail toward the question mark, with no agent name or logo at all yet!',
+          'sub.03': 'But look at the Discord card on the right! Question 1: how does it know the Oh My Pi (OMP) logo & name?',
+          'sub.04': 'Question 2: how does it know the fleet count "Vibing · 1/1 working" so accurately?',
+          'sub.05': 'Question 3: how does all of that show up while our secret prompt text stays 100% safe?',
+          'sub.06': 'Problem one: Discord caps IPC quota at 5 calls per 15 seconds. Packets #1 to #5 use up the quota...',
+          'sub.07': '...so packets #6 to #10 slam straight into the shield and get hit with a Rate Limit!',
+          'sub.08': 'Problem two: when things go quiet, the clock runs from 00:00 to 05:00 minutes with no activity...',
+          'sub.09': '...the heartbeat stops and Orca shuts the Worker down (Idle Reap) to save 100% of RAM!',
+          'sub.10': 'Spotlight 1 (#pendingEvents): the gate locks while storage.get() loads to 100%, then opens so the queue flows neatly into #state.',
+          'sub.11': 'Spotlight 2 (last-status.db): the Y-Splitter scans the paneKey. The top branch lets OMP through, the bottom branch dumps the prompt into the trash!',
+          'sub.12': 'Spotlight 3 (Rate Valve): Gate A merges 3 fast signals (1.5s/4.0s), then Gate B drops the duplicate JSON (#lastPayload).',
+          'sub.13': 'In the privacy comparison: Full opens the project context, while Off sends activity: null to remove the card.',
+          'sub.14': 'In the default Minimal mode, the redaction bar automatically sweeps the project name "- my-app" and the tool progress into Redacted badges!',
+          'sub.15': 'Next, the local discord-ipc-0 pipe: encodeFrame() packs the JSON into a three-compartment train [4B Opcode: 1 | 4B Length: 142 | JSON].',
+          'sub.16': 'At the far right, Discord\'s createFrameDecoder() reads the Opcode, counts exactly 142 bytes, and renders the whole JSON!',
+          'sub.17': 'This whole architecture is driven by 6 pure TypeScript modules orbiting the plugin at right angles.',
+          'sub.18': 'Hover over the orbit to pause it, and click any module capsule to inspect its real code!',
+
+          'quota.title': 'DISCORD IPC QUOTA (15 SECONDS)',
+          'quota.count': '{n}/5 calls',
+          'quota.full': '5/5 FULL!',
+          'quota.gate': 'IPC Quota Gate',
+          'quota.gateFull': '5/5 QUOTA FULL!',
+          'quota.max': 'Max 5 / 15 seconds',
+          'quota.excess': 'Excess packets are rejected instantly',
+          's2.burst': '10 Back-to-Back Events',
+          's2.noBrakes': 'No brakes, every signal goes straight',
+          's2.calls': 'calling SET_ACTIVITY:',
+          's2.ok': '• Calls #1..#5 → Accepted',
+          's2.err': '• Calls #6..#10 → Dropped!',
+          's2.hardLimit': 'Discord hard limit: 5 / 15 seconds',
+          's2.noThrottle': 'Without Throttling:',
+          's2.noThrottle1': 'The newest status gets rejected',
+          's2.noThrottle2': 'and the Discord card gets stuck showing',
+          's2.noThrottle3': 'stale data from the very first event.',
+          's2.rejected': '🛑 Rejected: Rate Limit!',
+          's2b.title': 'Orca Worker Quiet Limit',
+          's2b.sub': 'No agent signal for a full 5 minutes',
+          's2b.process': 'WORKER PROCESS',
+          's2b.reap': '💤 Worker Stopped by Orca (Saves 100% RAM)',
+          'gate.closed': '🔒 GATE CLOSED (Waiting for Storage)',
+          'gate.open': '🔓 STORAGE 100% — QUEUE ENTERS #state!',
+          'state.ready': 'Ready',
+          'state.loading': 'Loading...',
+          'state.added': '+3 Event ✅',
+          's1.wave': 'Sending "working" signal to Worker →',
+          's1.rawHeader': 'RAW PAYLOAD FROM ORCA HOST:',
+          's1.noName': '✕ Plain! No agent name & no logo',
+          's1.mystery': 'Identity Mystery',
+          's1.q1': 'How does it know the Oh My Pi (OMP) logo & name?',
+          's1.q2': 'How does it know the fleet count "1/1 working"?',
+          's1.q3': 'How is the secret prompt still 100% safe?',
+          's3.sol1': 'SOLUTION 01 • WHEN THE WORKER WAKES',
+          's3.sol1a': 'No Loss & No Overwrite:',
+          's3.sol1b': 'New events enter in order right after rehydration.',
+          's3.sol2': 'SOLUTION 02 • IDENTITY DETECTIVE',
+          's3.sol2a': 'SQLite Read-Only + .jsonl Tail 128 KiB:',
+          's3.sol2b': 'Take the agent ID & tool, drop the secret prompt text.',
+          's3.sol3': 'SOLUTION 03 • DOUBLE BRAKE',
+          's3.sol3t': '2 Serial Rate-Limit Gates',
+          's3.dup': 'Duplicate → Cancel 🛑',
+          's3.send': 'Send IPC ✅',
+          's3.same': 'same',
+          's3.new': 'new',
+          's3.saveT': 'Save Discord Quota:',
+          's3.saveB': 'Merge 3 signals into 1, and hold duplicate payloads.',
+          's3.trash': '🗑️ Trash',
+          's4.fullDesc': 'Open for Open-Source',
+          's4.fullInspect': 'Click to inspect Full JSON ↗',
+          's4.fullP1': '• Shows workspace & tool progress',
+          's4.fullP2': '• Chat prompts are never read',
+          's4.minDesc': 'Auto-Redaction',
+          's4.minP1': '• Folder name, branch & bot are redacted',
+          's4.minP2': '• Safe for client repos & private work',
+          's4.minInspect': 'Click to inspect Minimal JSON ↗',
+          's4.lockProj': '🔒 Redacted',
+          's4.lockProg': '🔒 Progress Redacted',
+          's4.offDesc': 'Remove Card Instantly',
+          's4.offP1': '• buildActivity() returns null right away',
+          's4.offP2': '• Discord profile is cleared without closing Orca',
+          's4.offNote': 'SET_ACTIVITY clears the status',
+          's4.offInspect': 'Click to inspect Off JSON ↗',
+          's4b.title': 'Local discord-ipc-0 Pipe (No HTTP Internet)',
+          's4b.packer': '1. PACKER ENGINE',
+          's4b.header': 'Attach 8-Byte Header',
+          's4b.size': 'JSON Byte Size',
+          's4b.whole': '142 Bytes, Whole',
+          's4b.r1': '1. Read Opcode = 1',
+          's4b.r1b': 'Type: FRAME command',
+          's4b.r2': '2. Read Size 142 B',
+          's4b.r2b': 'Wait for 8+142 bytes to arrive',
+          's4b.r3': '3. Parse Whole JSON! ✅',
+          's4b.r3b': 'Discord profile instantly',
+          's4b.r3c': 'shows the activity card!',
+          's5.hint': 'Click a capsule for code',
+          's5.m1': 'Worker 5m & rate valve',
+          's5.m2': 'SQLite & .jsonl tail 128KB',
+          's5.m4': 'Pure functions & privacy filter',
+          's5.m5': 'Cross-OS IPC pipe tracker',
+          's5.m6': '8-Byte LE binary framing',
+          's3.gateTitle': 'Gate #pendingEvents',
+          'gate.a': 'GATE A',
+          'gate.b': 'GATE B',
+
+          'm1.tag': 'MODULE 01 • LIFECYCLE & THROTTLING',
+          'm1.desc': 'The main PresenceRuntime orchestrator. It runs as an ephemeral worker: it shuts down automatically after 5 minutes idle and re-forks when a new signal arrives.',
+          'm1.p1': '• Holds new signals in the #pendingEvents queue until storage.get("presence-state") finishes.',
+          'm1.p2': '• Combines a 1.5-second debounce and a 4.0-second minimum gap in #schedulePublish().',
+          'm1.p3': '• Compares JSON encoded === this.#lastPayload so no Discord quota is wasted.',
+          'm2.tag': 'MODULE 02 • TERMINAL DETECTIVE',
+          'm2.desc': 'Enriches the bare paneKey by reading Orca\'s internal database in read-only mode and peeking at tool progress without touching prompt text.',
+          'm2.p1': '• Opens agent-hooks/last-status.db ({ readOnly: true }, safety limits of 2 MB & 512 rows).',
+          'm2.p2': '• Peeks at the last 128 KiB of the .jsonl transcript (OMP) or the session_part table (OpenCode).',
+          'm2.p3': '• Sensitive prompt & lastAssistantMessage fields are skipped entirely (never loaded into memory).',
+          'm2.code': `const db = new DatabaseSync(dbPath, { readOnly: true })\nconst rows = db.prepare(\n  'SELECT key, value FROM status LIMIT 512'\n).all()\n\n// Take agentType & tool progress >= turnStartedAt;\n// field "prompt" is dropped entirely!`,
+          'm3.tag': 'MODULE 03 • CHAT & BOT RESOLVER',
+          'm3.desc': 'Tracks structured chat sessions and Bots that are not listed in the regular terminal agent table.',
+          'm3.p1': '• Calls the orca agent list --json CLI on every 15-second polling cycle.',
+          'm3.p2': '• Calls orca bot list & orca bot chats at most once every 60 seconds.',
+          'm3.p3': '• Matches ambiguous terminal handles (term_...) so they stay linked to the right worktreeId.',
+          'm4.tag': 'MODULE 04 • PURE STATE & PRIVACY FILTER',
+          'm4.desc': 'Pure function module (zero I/O) that summarizes the fleet, picks the latest agent, renders the header template, and redacts data based on the privacy mode.',
+          'm4.p1': '• summarize(state) sorts activeWorktreeIds (.sort()) so the JSON order is always deterministic.',
+          'm4.p2': '• latestAgent(state, focus) limits the search to focus in full mode, and to global in minimal mode.',
+          'm4.p3': '• buildActivity() redacts the project name & progress in minimal mode, or returns null when off.',
+          'm4.code': `export function buildActivity(input: BuildActivityInput) {\n  if (input.privacy === 'off') return null\n  const summary = summarize(input.state)\n  const selected = latestAgent(\n    input.state,\n    input.privacy === 'full' ? input.focus : undefined\n  )\n  // Minimal mode automatically hides the project name & progress\n}`,
+          'm5.tag': 'MODULE 05 • CROSS-OS SOCKET DISCOVERY',
+          'm5.desc': 'Finds the local pipe for discord-ipc-0..9 on Windows, macOS, and Linux, even when the worker\'s environment variables are restricted.',
+          'm5.p1': '• Windows: checks the Named Pipe \\\\?\\pipe\\discord-ipc-0..9.',
+          'm5.p2': '• Linux: rebuilds /run/user/<uid> (including Flatpak & Snap sub-paths) when XDG_RUNTIME_DIR is empty.',
+          'm5.p3': '• macOS: checks $TMPDIR and the user temporary directory.',
+          'm5.code': `export function candidateSocketPaths(): string[] {\n  if (process.platform === 'win32') {\n    return Array.from({ length: 10 }, (_, i) =>\n      \`\\\\\\\\?\\\\pipe\\\\discord-ipc-\${i}\`\n    )\n  }\n  // Rebuild /run/user/<uid>, Flatpak, Snap, & TMPDIR\n}`,
+          'm6.tag': 'MODULE 06 • BINARY IPC FRAMING',
+          'm6.desc': 'A binary client that talks directly to the Discord Desktop app over plain node:net, with no external RPC library.',
+          'm6.p1': '• Every message is wrapped in an 8-byte Little-Endian header: 4-byte Opcode + 4-byte UTF-8 byte length.',
+          'm6.p2': '• Opcode: 0 = HANDSHAKE, 1 = FRAME (SET_ACTIVITY), 2 = CLOSE, 3 = PING, 4 = PONG.',
+          'm6.p3': '• createFrameDecoder() buffers stream chunks until total bytes >= 8 + length.',
+          'm6.code': `export function encodeFrame(opcode: number, payload: unknown): Buffer {\n  const body = Buffer.from(JSON.stringify(payload), 'utf8')\n  const header = Buffer.alloc(8)\n  header.writeInt32LE(opcode, 0)      // Byte 0..3: Opcode\n  header.writeInt32LE(body.length, 4) // Byte 4..7: JSON length\n  return Buffer.concat([header, body])\n}`,
+
+          'pf.tag': 'PRIVACY MODE • FULL',
+          'pf.desc': 'Shows project context and tool progress openly. Suitable for open-source repos or live coding sessions.',
+          'pf.p1': '• The details line combines the agent name + focused workspace name ("Oh My Pi (OMP) - my-app").',
+          'pf.p2': '• The state line includes the active tool progress ("Checking status").',
+          'pf.p3': '• Chat prompt text is never read or sent.',
+          'pm.tag': 'PRIVACY MODE • MINIMAL (DEFAULT)',
+          'pm.desc': 'The safest default for private work. Project folder names, git branches, bot names, and tool progress are redacted automatically.',
+          'pm.p1': '• The {workspace} and {branch} tokens are cleared cleanly without leaving dangling separators.',
+          'pm.p2': '• The state line only shows the 15-second rotation label ("Vibing") and the fleet ratio.',
+          'pm.p3': '• Switching between private project tabs does not trigger a new packet (#lastPayload is identical).',
+          'po.tag': 'PRIVACY MODE • OFF',
+          'po.desc': 'Stops publishing activity and immediately removes the Rich Presence card from the Discord profile.',
+          'po.p1': '• buildActivity() short-circuits and returns null right away.',
+          'po.p2': '• The IPC client sends SET_ACTIVITY with activity: null to Discord Desktop.',
+          'po.p3': '• The Discord profile is cleared instantly without needing to close Orca.'
+        },
+        id: {
+          'doc.title': 'Kok Bisa Discord Tahu Aktivitas AI Agent Kita di Orca? — M3 Expressive Explainer',
+          'app.title': 'Kok Bisa Discord Tahu Aktivitas AI Agent Kita di Orca?',
+          'ctx.aria': 'Rantai Masalah Mekanisme Hasil',
+          'btn.quickStart': 'Mulai Animasi & Suara (01:15)',
+          'btn.play': 'Play',
+          'btn.pause': 'Pause',
+          'btn.playPause': 'Play atau Pause',
+          'chap.group': 'Pilih Babak',
+          'chap.1': '1. Hook',
+          'chap.2': '2. Idle 5m',
+          'chap.3': '3. Dapur',
+          'chap.4': '4. Privasi & IPC',
+          'chap.5': '5. Modul',
+          'timeline.label': 'Timeline 75 detik',
+          'privacy.group': 'Uji Mode Privasi',
+          'replay.title': 'Ulang dari 0:00',
+          'replay.aria': 'Ulang dari awal',
+          'sound.title': 'Suara UI Aktif / Bisu',
+          'sound.aria': 'Toggle Suara',
+          'theme.title': 'Ganti Tema Light / Dark M3',
+          'theme.aria': 'Toggle Tema',
+          'sheet.close': 'Tutup panel',
+          'sheet.tag': 'MODUL ARSITEKTUR',
+          'lang.group': 'Bahasa',
+
+          'sc1.chip': 'Babak 1A • Sinyal Polos',
+          'sc1.prob': '⚠️ Event tanpa nama agen',
+          'sc1.res': '✨ Hanya paneKey: "tab-1"',
+          'sc2.chip': 'Babak 1B • 3 Pertanyaan Utama',
+          'sc2.prob': '❓ Sinyal mentah minim info',
+          'sc2.res': '🎯 Logo OMP, Armada & Aman',
+          'sc3.chip': 'Babak 2A • Rate Limit Discord',
+          'sc3.prob': '🛑 Banjir 10 event beruntun',
+          'sc3.mech': 'Batas 5 panggilan / 15s',
+          'sc3.res': '💥 Event #6–#10 Ditolak!',
+          'sc4.chip': 'Babak 2B • Idle Reap 5 Menit',
+          'sc4.prob': '💤 Agen hening 05:00 menit',
+          'sc4.res': '🪶 Dimatikan (Hemat 100% RAM)',
+          'sc5.chip': 'Babak 3A • Gerbang #pendingEvents',
+          'sc5.prob': '⚠️ Event tiba saat baca disk',
+          'sc5.res': '✅ Urutan #state utuh',
+          'sc6.chip': 'Babak 3B • Y-Splitter Identitas',
+          'sc6.prob': '🔍 Cari agen tanpa bocor prompt',
+          'sc6.res': '🛡️ OMP diambil, prompt dibuang',
+          'sc7.chip': 'Babak 3C • 2 Gerbang Katup Laju',
+          'sc7.prob': '⚡ Spam & payload kembar',
+          'sc7.res': '🚀 Hemat kuota IPC Discord',
+          'sc8.chip': 'Babak 4A • Saringan 3 Mode Privasi',
+          'sc8.prob': '🔒 Nama repo klien sensitif',
+          'sc8.res': '✨ Minimal sensor proyek & tool',
+          'sc9.chip': 'Babak 4B • Pipa Biner discord-ipc-0',
+          'sc9.prob': '🔌 Kirim lokal tanpa internet',
+          'sc9.res': '🎮 Dibaca createFrameDecoder()',
+          'sc10.chip': 'Babak 5 • Orbit 6 Modul Kode',
+          'sc10.prob': '🧩 0 dependensi eksternal',
+          'sc10.mech': '6 Modul TypeScript Murni',
+          'sc10.res': '👆 Klik kapsul untuk lihat kode',
+
+          'sub.01': 'Di sebelah kiri, Orca Host cuma mengirim sinyal status "working" dengan kode panel paneKey: "tab-1" yang polos.',
+          'sub.02': 'Kapsul paneKey meluncur di atas rel menuju tanda tanya—sama sekali belum ada nama agen maupun logonya!',
+          'sub.03': 'Tapi lihat kartu Discord di kanan! Pertanyaan 1: Kok dia bisa tahu logo & nama Oh My Pi (OMP)?',
+          'sub.04': 'Pertanyaan 2: Kok dia tahu hitungan armada "Vibing · 1/1 working" secara akurat?',
+          'sub.05': 'Pertanyaan 3: Gimana caranya semua itu tampil sementara teks prompt rahasia kita tetap 100% aman?',
+          'sub.06': 'Masalah pertama: Discord membatasi kuota IPC maksimal 5 panggilan tiap 15 detik. Paket #1 sampai #5 memenuhi kuota...',
+          'sub.07': '...sehingga paket #6 sampai #10 langsung menabrak perisai dan mental terkena Rate Limit!',
+          'sub.08': 'Masalah kedua: Saat hening, jam berputar penuh dari 00:00 sampai 05:00 menit tanpa aktivitas...',
+          'sub.09': '...detak jantung berhenti dan Orca mematikan Worker (Idle Reap) demi menghemat 100% RAM!',
+          'sub.10': 'Spotlight 1 (#pendingEvents): Gerbang dikunci selagi storage.get() memuat 100%, lalu terbuka agar antrean masuk rapi ke #state.',
+          'sub.11': 'Spotlight 2 (last-status.db): Pipa Y-Splitter memindai paneKey—cabang atas mengeluarkan OMP, cabang bawah membuang prompt ke tong sampah!',
+          'sub.12': 'Spotlight 3 (Katup Laju): Gerbang A melebur 3 sinyal cepat (1.5s/4.0s), lalu Gerbang B membuang JSON kembar (#lastPayload).',
+          'sub.13': 'Di perbandingan privasi: Full membuka konteks proyek, sedangkan Off mengirim activity: null untuk menghapus kartu.',
+          'sub.14': 'Pada mode default Minimal, pita sensor otomatis menyapu nama proyek "- my-app" dan progres tool menjadi lencana Disensor!',
+          'sub.15': 'Lanjut ke pipa lokal discord-ipc-0: encodeFrame() mengemas JSON ke gerbong 3 sekat [4B Opcode: 1 | 4B Length: 142 | JSON].',
+          'sub.16': 'Di ujung kanan, createFrameDecoder() milik Discord membaca Opcode, menghitung pas 142 byte, lalu merender JSON utuh!',
+          'sub.17': 'Seluruh arsitektur ini digerakkan oleh 6 modul TypeScript murni yang mengorbit tegak lurus mengelilingi plugin.',
+          'sub.18': 'Arahkan kursor untuk menahan orbit dan klik kapsul modul mana saja guna menginspeksi kode aslinya!',
+
+          'quota.title': 'KUOTA DISCORD IPC (15 DETIK)',
+          'quota.count': '{n}/5 panggilan',
+          'quota.full': '5/5 PENUH!',
+          'quota.gate': 'Gerbang Kuota IPC',
+          'quota.gateFull': '5/5 KUOTA PENUH!',
+          'quota.max': 'Max 5 / 15 detik',
+          'quota.excess': 'Kelebihan paket langsung ditolak',
+          's2.burst': '10 Event Beruntun',
+          's2.noBrakes': 'Tanpa rem, tiap sinyal langsung',
+          's2.calls': 'memanggil SET_ACTIVITY:',
+          's2.ok': '• Panggilan #1..#5 → Masuk',
+          's2.err': '• Panggilan #6..#10 → Mental!',
+          's2.hardLimit': 'Batas keras Discord: 5 / 15 detik',
+          's2.noThrottle': 'Akibat Tanpa Throttling:',
+          's2.noThrottle1': 'Status terbaru justru tertolak',
+          's2.noThrottle2': 'dan kartu Discord macet menampilkan',
+          's2.noThrottle3': 'data basi milik event awal.',
+          's2.rejected': '🛑 Ditolak: Rate Limit!',
+          's2b.title': 'Batas Hening Orca Worker',
+          's2b.sub': 'Tidak ada sinyal agen selama 5 menit penuh',
+          's2b.process': 'PROSES WORKER',
+          's2b.reap': '💤 Worker Dimatikan Orca (Hemat 100% RAM)',
+          'gate.closed': '🔒 GERBANG TERTUTUP (Menunggu Storage)',
+          'gate.open': '🔓 STORAGE 100% — ANTREAN MASUK KE #state!',
+          'state.ready': 'Siap',
+          'state.loading': 'Memuat...',
+          'state.added': '+3 Event ✅',
+          's1.wave': 'Sinyal "working" dipancarkan ke Worker →',
+          's1.rawHeader': 'PAYLOAD MENTAH DARI ORCA HOST:',
+          's1.noName': '✕ Polos! Tanpa nama agen & tanpa logo',
+          's1.mystery': 'Teka-Teki Identitas',
+          's1.q1': 'Kok tahu logo & nama Oh My Pi (OMP)?',
+          's1.q2': 'Kok tahu hitungan armada "1/1 working"?',
+          's1.q3': 'Kok isi prompt rahasia tetap 100% aman?',
+          's3.sol1': 'SOLUSI 01 • SAAT WORKER BANGUN',
+          's3.sol1a': 'Anti Hilang & Anti Tertimpa:',
+          's3.sol1b': 'Event baru masuk berurutan tepat seusai rehidrasi.',
+          's3.sol2': 'SOLUSI 02 • DETEKTIF IDENTITAS',
+          's3.sol2a': 'SQLite Read-Only + Ekor .jsonl 128 KiB:',
+          's3.sol2b': 'Ambil ID agen & tool, buang teks prompt rahasia.',
+          's3.sol3': 'SOLUSI 03 • REM GANDA',
+          's3.sol3t': '2 Gerbang Seri Katup Laju',
+          's3.dup': 'Kembar → Batal 🛑',
+          's3.send': 'Kirim IPC ✅',
+          's3.same': 'sama',
+          's3.new': 'baru',
+          's3.saveT': 'Hemat Jatah Kuota Discord:',
+          's3.saveB': '3 sinyal dilebur jadi 1, dan payload kembar ditahan.',
+          's3.trash': '🗑️ Sampah',
+          's4.fullDesc': 'Terbuka untuk Open-Source',
+          's4.fullInspect': 'Klik untuk inspeksi JSON Full ↗',
+          's4.fullP1': '• Menampilkan workspace & progres tool',
+          's4.fullP2': '• Prompt percakapan tetap tidak dibaca',
+          's4.minDesc': 'Sensor Otomatis',
+          's4.minP1': '• Nama folder, branch & bot disensor',
+          's4.minP2': '• Aman untuk repo klien & kerja privat',
+          's4.minInspect': 'Klik untuk inspeksi JSON Minimal ↗',
+          's4.lockProj': '🔒 Disensor',
+          's4.lockProg': '🔒 Progres Disensor',
+          's4.offDesc': 'Hapus Kartu Seketika',
+          's4.offP1': '• buildActivity() langsung return null',
+          's4.offP2': '• Profil Discord bersih tanpa tutup Orca',
+          's4.offNote': 'SET_ACTIVITY membersihkan status',
+          's4.offInspect': 'Klik untuk inspeksi JSON Off ↗',
+          's4b.title': 'Pipa Lokal discord-ipc-0 (Tanpa HTTP Internet)',
+          's4b.packer': '1. MESIN PENGEMAS',
+          's4b.header': 'Pasang Header 8-Byte',
+          's4b.size': 'Ukuran Byte JSON',
+          's4b.whole': '142 Bytes Utuh',
+          's4b.r1': '1. Baca Opcode = 1',
+          's4b.r1b': 'Tipe: Perintah FRAME',
+          's4b.r2': '2. Baca Ukuran 142 B',
+          's4b.r2b': 'Tunggu 8+142 byte tiba',
+          's4b.r3': '3. Parse JSON Utuh! ✅',
+          's4b.r3b': 'Profil Discord langsung',
+          's4b.r3c': 'tampil kartu aktivitas!',
+          's5.hint': 'Klik kapsul untuk kode',
+          's5.m1': 'Worker 5m & katup laju',
+          's5.m2': 'SQLite & ekor .jsonl 128KB',
+          's5.m4': 'Fungsi murni & saringan privasi',
+          's5.m5': 'Pelacak pipa IPC lintas OS',
+          's5.m6': 'Framing biner 8-Byte LE',
+          's3.gateTitle': 'Gerbang #pendingEvents',
+          'gate.a': 'GERBANG A',
+          'gate.b': 'GERBANG B',
+
+          'm1.tag': 'MODUL 01 • LIFECYCLE & THROTTLING',
+          'm1.desc': 'Orkestrator utama PresenceRuntime yang berjalan sebagai ephemeral worker (otomatis mati setelah 5 menit idle dan re-fork saat ada sinyal baru).',
+          'm1.p1': '• Menahan sinyal baru di antrean #pendingEvents selama storage.get("presence-state") belum selesai.',
+          'm1.p2': '• Menggabungkan debounce 1,5 detik dan jarak minimal 4,0 detik pada #schedulePublish().',
+          'm1.p3': '• Membandingkan JSON encoded === this.#lastPayload agar tidak membuang jatah kuota Discord.',
+          'm2.tag': 'MODUL 02 • DETEKTIF TERMINAL',
+          'm2.desc': 'Memperkaya paneKey polos dengan membaca database internal Orca secara read-only dan mengintip progres tool tanpa menyentuh teks prompt.',
+          'm2.p1': '• Membuka agent-hooks/last-status.db ({ readOnly: true }, batas aman 2 MB & 512 baris).',
+          'm2.p2': '• Mengintip ekor 128 KiB terakhir transkrip .jsonl (OMP) atau tabel session_part (OpenCode).',
+          'm2.p3': '• Field sensitif prompt & lastAssistantMessage dilewati sepenuhnya (tidak masuk memori).',
+          'm2.code': `const db = new DatabaseSync(dbPath, { readOnly: true })\nconst rows = db.prepare(\n  'SELECT key, value FROM status LIMIT 512'\n).all()\n\n// Ambil agentType & tool progress >= turnStartedAt;\n// field "prompt" dibuang total!`,
+          'm3.tag': 'MODUL 03 • RESOLVER CHAT & BOT',
+          'm3.desc': 'Melacak sesi chat terstruktur dan Bot yang tidak tercatat pada tabel agen terminal biasa.',
+          'm3.p1': '• Memanggil CLI orca agent list --json setiap siklus polling 15 detik.',
+          'm3.p2': '• Memanggil orca bot list & orca bot chats maksimal sekali tiap 60 detik.',
+          'm3.p3': '• Mencocokkan terminal buram (term_...) agar tetap terpaut ke worktreeId yang tepat.',
+          'm4.tag': 'MODUL 04 • PURE STATE & PRIVACY FILTER',
+          'm4.desc': 'Modul fungsi murni (zero I/O) yang merangkum armada, memilih agen terbaru, merender template header, dan menyensor data sesuai mode privasi.',
+          'm4.p1': '• summarize(state) mengurutkan activeWorktreeIds (.sort()) agar urutan JSON selalu deterministik.',
+          'm4.p2': '• latestAgent(state, focus) mengunci pencarian ke fokus pada mode full, dan global pada minimal.',
+          'm4.p3': '• buildActivity() menyensor nama proyek & progres pada mode minimal, atau return null saat off.',
+          'm4.code': `export function buildActivity(input: BuildActivityInput) {\n  if (input.privacy === 'off') return null\n  const summary = summarize(input.state)\n  const selected = latestAgent(\n    input.state,\n    input.privacy === 'full' ? input.focus : undefined\n  )\n  // Mode minimal otomatis menyembunyikan nama proyek & progress\n}`,
+          'm5.tag': 'MODUL 05 • CROSS-OS SOCKET DISCOVERY',
+          'm5.desc': 'Menemukan lokasi pipa lokal discord-ipc-0..9 di Windows, macOS, dan Linux meskipun variabel lingkungan worker dibatasi.',
+          'm5.p1': '• Windows: memeriksa Named Pipe \\\\?\\pipe\\discord-ipc-0..9.',
+          'm5.p2': '• Linux: merekonstruksi /run/user/<uid> (termasuk sub-jalur Flatpak & Snap) saat XDG_RUNTIME_DIR kosong.',
+          'm5.p3': '• macOS: memeriksa $TMPDIR dan direktori temporer pengguna.',
+          'm5.code': `export function candidateSocketPaths(): string[] {\n  if (process.platform === 'win32') {\n    return Array.from({ length: 10 }, (_, i) =>\n      \`\\\\\\\\?\\\\pipe\\\\discord-ipc-\${i}\`\n    )\n  }\n  // Rekonstruksi /run/user/<uid>, Flatpak, Snap, & TMPDIR\n}`,
+          'm6.tag': 'MODUL 06 • BINARY IPC FRAMING',
+          'm6.desc': 'Klien komunikasi biner langsung ke aplikasi Discord Desktop menggunakan node:net murni tanpa library RPC eksternal.',
+          'm6.p1': '• Setiap pesan dibungkus header 8-Byte Little-Endian: 4-byte Opcode + 4-byte Panjang Byte UTF-8.',
+          'm6.p2': '• Opcode: 0 = HANDSHAKE, 1 = FRAME (SET_ACTIVITY), 2 = CLOSE, 3 = PING, 4 = PONG.',
+          'm6.p3': '• createFrameDecoder() menyangga potongan stream sampai total byte >= 8 + length.',
+          'm6.code': `export function encodeFrame(opcode: number, payload: unknown): Buffer {\n  const body = Buffer.from(JSON.stringify(payload), 'utf8')\n  const header = Buffer.alloc(8)\n  header.writeInt32LE(opcode, 0)      // Byte 0..3: Opcode\n  header.writeInt32LE(body.length, 4) // Byte 4..7: Panjang JSON\n  return Buffer.concat([header, body])\n}`,
+
+          'pf.tag': 'MODE PRIVASI • FULL',
+          'pf.desc': 'Menampilkan konteks proyek dan progres tool secara terbuka—cocok untuk repositori open-source atau sesi live coding.',
+          'pf.p1': '• Baris details menggabungkan nama agen + nama workspace fokus ("Oh My Pi (OMP) - my-app").',
+          'pf.p2': '• Baris state menyertakan progres tool aktif ("Checking status").',
+          'pf.p3': '• Teks prompt percakapan tetap tidak pernah dibaca ataupun dikirim.',
+          'pm.tag': 'MODE PRIVASI • MINIMAL (DEFAULT)',
+          'pm.desc': 'Mode bawaan paling aman untuk pekerjaan privat. Seluruh nama folder proyek, branch git, nama bot, dan progres tool disensor otomatis.',
+          'pm.p1': '• Token sensitif {workspace} dan {branch} dikosongkan bersih tanpa menyisakan pemisah gantung.',
+          'pm.p2': '• Baris state hanya menampilkan label rotasi 15 detik ("Vibing") dan rasio armada.',
+          'pm.p3': '• Pindah antar-tab proyek rahasia tidak memicu pengiriman paket baru (#lastPayload identik).',
+          'po.tag': 'MODE PRIVASI • OFF',
+          'po.desc': 'Menghentikan publikasi aktivitas dan langsung menghapus kartu Rich Presence dari profil Discord.',
+          'po.p1': '• buildActivity() langsung melakukan short-circuit dan mengembalikan null.',
+          'po.p2': '• Klien IPC mengirim SET_ACTIVITY dengan activity: null ke Discord Desktop.',
+          'po.p3': '• Profil Discord bersih seketika tanpa perlu menutup aplikasi Orca.'
+        }
+      };
+
+      const LANG_STORAGE_KEY = 'orca-discord-flow-lang';
+
+      function readStoredLang() {
+        try {
+          return window.localStorage.getItem(LANG_STORAGE_KEY) === 'id' ? 'id' : 'en';
+        } catch (_) {
+          return 'en';
+        }
+      }
+
+      let currentLang = readStoredLang();
+
+      // Ambil teks sesuai bahasa aktif. Jika kunci tidak ditemukan, kembalikan kunci apa adanya
+      // (dipakai untuk judul file, path, dan nilai teknis yang tidak perlu diterjemahkan).
+      function t(key, vars) {
+        const table = I18N[currentLang] || I18N.en;
+        let text = table[key];
+        if (text === undefined) text = I18N.en[key];
+        if (text === undefined) return key;
+        if (vars) {
+          text = text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
+        }
+        return text;
+      }
+
+      // Status dinamis yang dirender ulang saat bahasa diganti
+      const dyn = { quota: 0, gate: 'closed', stateKey: 'state.ready' };
+      let openDoc = null;
+
+
+      // =======================================================================
+      // 1. GENERATOR BENTUK M3 & TICK JAM PRESISI (460, 440)
+      // =======================================================================
+      function buildPolarWavePath(lobes, baseR, amp, steps = 128, rotationOffset = Math.PI / 4) {
+        const pts = [];
+        for (let i = 0; i < steps; i++) {
+          const theta = (i / steps) * Math.PI * 2;
+          const r = baseR + amp * Math.cos(lobes * (theta - rotationOffset));
+          const x = (Math.cos(theta) * r).toFixed(2);
+          const y = (Math.sin(theta) * r).toFixed(2);
+          pts.push(`${i === 0 ? 'M' : 'L'} ${x},${y}`);
+        }
+        return pts.join(' ') + ' Z';
+      }
+
+      function buildRoundedRegularPolygon(sides, radius, cornerRatio = 0.26) {
+        const verts = [];
+        for (let i = 0; i < sides; i++) {
+          // Offset 0.5/sides agar sisi kiri tegak lurus sempurna di x = -radius * cos(pi/8)
+          const a = ((i + 0.5) / sides) * Math.PI * 2;
+          verts.push({ x: Math.cos(a) * radius, y: Math.sin(a) * radius });
+        }
+        // Normalisasi agar tepi paling kiri tepat di -radius (195px -> 1210 - 195 = 1015)
+        const maxAbsX = Math.max(...verts.map((v) => Math.abs(v.x)));
+        const scale = radius / maxAbsX;
+        verts.forEach((v) => { v.x *= scale; v.y *= scale; });
+
+        const parts = [];
+        for (let i = 0; i < sides; i++) {
+          const prev = verts[(i - 1 + sides) % sides];
+          const curr = verts[i];
+          const next = verts[(i + 1) % sides];
+          const p1x = curr.x + (prev.x - curr.x) * cornerRatio;
+          const p1y = curr.y + (prev.y - curr.y) * cornerRatio;
+          const p2x = curr.x + (next.x - curr.x) * cornerRatio;
+          const p2y = curr.y + (next.y - curr.y) * cornerRatio;
+          parts.push(`${i === 0 ? 'M' : 'L'} ${p1x.toFixed(1)},${p1y.toFixed(1)}`);
+          parts.push(`Q ${curr.x.toFixed(1)},${curr.y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`);
+        }
+        return parts.join(' ') + ' Z';
+      }
+
+      const cookiePath115 = buildPolarWavePath(4, 108, 14, 128, Math.PI / 4);
+      const cookiePath136 = buildPolarWavePath(4, 126, 15, 140, Math.PI / 4);
+      const scallopPath54 = buildPolarWavePath(8, 52, 6.5, 140, 0);
+      const scallopMini20 = buildPolarWavePath(8, 18, 2.6, 96, 0);
+      const octagonPath195 = buildRoundedRegularPolygon(8, 195, 0.25);
+
+      document.querySelectorAll('.cookie-shape').forEach((el) => el.setAttribute('d', cookiePath115));
+      document.querySelectorAll('.cookie-large').forEach((el) => el.setAttribute('d', cookiePath136));
+      document.querySelectorAll('.scallop-shape').forEach((el) => el.setAttribute('d', scallopPath54));
+      document.querySelectorAll('.scallop-mini').forEach((el) => el.setAttribute('d', scallopMini20));
+      document.querySelectorAll('.octagon-shape').forEach((el) => el.setAttribute('d', octagonPath195));
+
+      // Gambar 12 Tick Jam di Koordinat Global (460, 440)
+      const clockTicksGroup = document.getElementById('s2-clock-ticks');
+      if (clockTicksGroup) {
+        let ticksMarkup = '';
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+          const rInner = i % 3 === 0 ? 96 : 102;
+          const rOuter = 108;
+          const x1 = (460 + Math.cos(ang) * rInner).toFixed(2);
+          const y1 = (440 + Math.sin(ang) * rInner).toFixed(2);
+          const x2 = (460 + Math.cos(ang) * rOuter).toFixed(2);
+          const y2 = (440 + Math.sin(ang) * rOuter).toFixed(2);
+          ticksMarkup += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+        }
+        clockTicksGroup.innerHTML = ticksMarkup;
+      }
+
+      // Animasi Gelombang Sinus Wavy Linear Progress
+      const wavyElements = Array.from(document.querySelectorAll('[data-wavy="true"]'));
+      const wavyClock = { phase: 0 };
+
+      function renderAllWavyPaths() {
+        wavyElements.forEach((el) => {
+          const x0 = Number(el.dataset.x);
+          const y0 = Number(el.dataset.y);
+          const width = Number(el.dataset.w);
+          const amp = Number(el.dataset.amp);
+          const waveLen = Number(el.dataset.len);
+          let d = '';
+          for (let dx = 0; dx <= width; dx += 4) {
+            const py = y0 + Math.sin((dx / waveLen) * Math.PI * 2 - wavyClock.phase) * amp;
+            d += `${dx === 0 ? 'M' : 'L'} ${(x0 + dx).toFixed(1)},${py.toFixed(2)} `;
+          }
+          el.setAttribute('d', d);
+        });
+      }
+      renderAllWavyPaths();
+
+      gsap.to(wavyClock, {
+        phase: Math.PI * 2,
+        duration: 1.3,
+        ease: 'none',
+        repeat: -1,
+        onUpdate: renderAllWavyPaths
+      });
+
+      gsap.to('.spin-slow', {
+        rotation: 360,
+        transformOrigin: '50% 50%',
+        duration: 18,
+        ease: 'none',
+        repeat: -1
+      });
+      gsap.to('#s5-hub-cookie', {
+        rotation: 360,
+        transformOrigin: '50% 50%',
+        duration: 36,
+        ease: 'none',
+        repeat: -1
+      });
+
+      // =======================================================================
+      // 2. ORBIT ELIPS TRIGONOMETRI TEGAK LURUS (BABAK 5: rx=500, ry=235)
+      // =======================================================================
+      const orbitCards = Array.from(document.querySelectorAll('.s5-mod-card'));
+      const orbitLines = Array.from(document.querySelectorAll('.s5-conn-line'));
+      const orbitState = { baseAngle: -Math.PI / 2, pausedByHover: false };
+
+      function updateUprightOrbit() {
+        const cx = 800;
+        const cy = 455;
+        const rx = 500;
+        const ry = 235;
+
+        orbitCards.forEach((card, i) => {
+          const angle = orbitState.baseAngle + (i / orbitCards.length) * Math.PI * 2;
+          const x = cx + Math.cos(angle) * rx;
+          const y = cy + Math.sin(angle) * ry;
+          // Murni translate(x, y) — teks 100% horizontal & mudah dibaca!
+          card.setAttribute('transform', `translate(${x.toFixed(2)}, ${y.toFixed(2)})`);
+          if (orbitLines[i]) {
+            orbitLines[i].setAttribute('x2', x.toFixed(2));
+            orbitLines[i].setAttribute('y2', y.toFixed(2));
+          }
+        });
+      }
+      updateUprightOrbit();
+
+      // Ticker halus untuk memutar sudut orbit saat Babak 5 terlihat & tidak sedang di-hover
+      gsap.ticker.add((_, deltaTime) => {
+        if (orbitState.pausedByHover) return;
+        const t = masterTL ? masterTL.time() : 0;
+        if (t >= 62.6) {
+          orbitState.baseAngle += (deltaTime / 1000) * 0.22;
+          updateUprightOrbit();
+        }
+      });
+
+      orbitCards.forEach((card) => {
+        card.addEventListener('pointerenter', () => { orbitState.pausedByHover = true; });
+        card.addEventListener('pointerleave', () => { orbitState.pausedByHover = false; });
+      });
+
+      // =======================================================================
+      // 3. SYNTHESIZER WEB AUDIO API (MATERIAL UI TAPS & CHORDS)
+      // =======================================================================
+      class MaterialAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.scrubbing = false;
+        }
+        unlock() {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        ready() {
+          return Boolean(this.ctx && !this.muted && !this.scrubbing && this.ctx.state === 'running');
+        }
+        tap(freq = 640) {
+          if (!this.ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.16, now + 0.06);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.08, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+        chord(notes = [523.25, 659.25, 783.99]) {
+          if (!this.ready()) return;
+          const now = this.ctx.currentTime;
+          notes.forEach((f, idx) => {
+            const t0 = now + idx * 0.05;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, t0);
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.linearRampToValueAtTime(0.07, t0 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.32);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.34);
+          });
+        }
+        thud() {
+          if (!this.ready()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(155, now);
+          osc.frequency.exponentialRampToValueAtTime(68, now + 0.085);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      }
+
+      const audio = new MaterialAudioEngine();
+
+      // =======================================================================
+      // 4. PEDAGOGICAL CONTEXT PILLS, SUBTITLES, & SIDE SHEET DATA
+      // =======================================================================
+      const SUB_SCENES = [
+        { chap: 1, start: 0, end: 7, chip: 'sc1.chip', prob: 'sc1.prob', mech: 'agent.status.changed', res: 'sc1.res' },
+        { chap: 1, start: 7, end: 15, chip: 'sc2.chip', prob: 'sc2.prob', mech: 'Orca Presence Plugin', res: 'sc2.res' },
+        { chap: 2, start: 15, end: 21, chip: 'sc3.chip', prob: 'sc3.prob', mech: 'sc3.mech', res: 'sc3.res' },
+        { chap: 2, start: 21, end: 27, chip: 'sc4.chip', prob: 'sc4.prob', mech: 'Ephemeral Worker Lifecycle', res: 'sc4.res' },
+        { chap: 3, start: 27, end: 32, chip: 'sc5.chip', prob: 'sc5.prob', mech: '#pendingEvents + storage.get', res: 'sc5.res' },
+        { chap: 3, start: 32, end: 37, chip: 'sc6.chip', prob: 'sc6.prob', mech: 'last-status.db + .jsonl 128KB', res: 'sc6.res' },
+        { chap: 3, start: 37, end: 42, chip: 'sc7.chip', prob: 'sc7.prob', mech: 'Debounce 1.5s + #lastPayload', res: 'sc7.res' },
+        { chap: 4, start: 42, end: 53, chip: 'sc8.chip', prob: 'sc8.prob', mech: 'buildActivity(privacy)', res: 'sc8.res' },
+        { chap: 4, start: 53, end: 63, chip: 'sc9.chip', prob: 'sc9.prob', mech: '[4B Op | 4B Len | JSON]', res: 'sc9.res' },
+        { chap: 5, start: 63, end: 76, chip: 'sc10.chip', prob: 'sc10.prob', mech: 'sc10.mech', res: 'sc10.res' }
+      ];
+
+      // Teks subtitle disimpan sebagai kunci kamus (lihat I18N). Waktu start/end tidak diubah.
+      const SUBTITLES = [
+        { start: 0,    end: 3.5,  key: 'sub.01' },
+        { start: 3.5,  end: 7.0,  key: 'sub.02' },
+        { start: 7.0,  end: 9.8,  key: 'sub.03' },
+        { start: 9.8,  end: 12.4, key: 'sub.04' },
+        { start: 12.4, end: 15.0, key: 'sub.05' },
+        { start: 15.0, end: 18.0, key: 'sub.06' },
+        { start: 18.0, end: 21.0, key: 'sub.07' },
+        { start: 21.0, end: 24.4, key: 'sub.08' },
+        { start: 24.4, end: 27.0, key: 'sub.09' },
+        { start: 27.0, end: 32.0, key: 'sub.10' },
+        { start: 32.0, end: 37.0, key: 'sub.11' },
+        { start: 37.0, end: 42.0, key: 'sub.12' },
+        { start: 42.0, end: 47.5, key: 'sub.13' },
+        { start: 47.5, end: 53.0, key: 'sub.14' },
+        { start: 53.0, end: 58.0, key: 'sub.15' },
+        { start: 58.0, end: 63.0, key: 'sub.16' },
+        { start: 63.0, end: 69.5, key: 'sub.17' },
+        { start: 69.5, end: 75.5, key: 'sub.18' }
+      ];
+
+      // Judul file dan kode yang tidak berbahasa Indonesia tetap ditulis langsung (t() mengembalikannya apa adanya)
+      const MODULE_DOCS = {
+        'main.mts': {
+          tag: 'm1.tag',
+          title: 'src/main.mts',
+          desc: 'm1.desc',
+          points: ['m1.p1', 'm1.p2', 'm1.p3'],
+          code: `const PUBLISH_DEBOUNCE_MS = 1_500\nconst MIN_PUBLISH_INTERVAL_MS = 4_000\n\n#schedulePublish(): void {\n  if (this.#disposed || this.#publishTimer) return\n  const sinceLast = Date.now() - this.#lastPublishAt\n  const delay = Math.max(\n    PUBLISH_DEBOUNCE_MS,\n    MIN_PUBLISH_INTERVAL_MS - sinceLast\n  )\n  this.#publishTimer = setTimeout(() => {\n    this.#publishTimer = null\n    void this.#publish()\n  }, delay)\n}`
+        },
+        'agent-identity.mts': {
+          tag: 'm2.tag',
+          title: 'src/lib/agent-identity.mts',
+          desc: 'm2.desc',
+          points: ['m2.p1', 'm2.p2', 'm2.p3'],
+          code: 'm2.code'
+        },
+        'orca-sessions.mts': {
+          tag: 'm3.tag',
+          title: 'src/lib/orca-sessions.mts',
+          desc: 'm3.desc',
+          points: ['m3.p1', 'm3.p2', 'm3.p3'],
+          code: `const agents = await execOrcaJson(['agent', 'list', '--json'])\nif (now - lastBotPollAt >= 60_000) {\n  const bots = await readBotSessions()\n  mergeMissingIdentities(state, bots)\n}`
+        },
+        'presence-model.mts': {
+          tag: 'm4.tag',
+          title: 'src/lib/presence-model.mts',
+          desc: 'm4.desc',
+          points: ['m4.p1', 'm4.p2', 'm4.p3'],
+          code: 'm4.code'
+        },
+        'socket-path.mts': {
+          tag: 'm5.tag',
+          title: 'src/lib/socket-path.mts',
+          desc: 'm5.desc',
+          points: ['m5.p1', 'm5.p2', 'm5.p3'],
+          code: 'm5.code'
+        },
+        'discord-ipc.mts': {
+          tag: 'm6.tag',
+          title: 'src/lib/discord-ipc.mts',
+          desc: 'm6.desc',
+          points: ['m6.p1', 'm6.p2', 'm6.p3'],
+          code: 'm6.code'
+        }
+      };
+
+      const PRIVACY_DOCS = {
+        full: {
+          tag: 'pf.tag',
+          title: 'Privacy: "full"',
+          desc: 'pf.desc',
+          points: ['pf.p1', 'pf.p2', 'pf.p3'],
+          code: `{\n  "details": "Oh My Pi (OMP) - my-app",\n  "state": "Vibing · 1/1 working · Checking status",\n  "timestamps": { "start": 1765000000 },\n  "assets": {\n    "large_image": "omp-tetris.webp",\n    "large_text": "Oh My Pi (OMP)"\n  },\n  "instance": false\n}`
+        },
+        minimal: {
+          tag: 'pm.tag',
+          title: 'Privacy: "minimal"',
+          desc: 'pm.desc',
+          points: ['pm.p1', 'pm.p2', 'pm.p3'],
+          code: `{\n  "details": "Oh My Pi (OMP)",\n  "state": "Vibing · 1/1 working",\n  "timestamps": { "start": 1765000000 },\n  "assets": {\n    "large_image": "omp-tetris.webp",\n    "large_text": "Oh My Pi (OMP)"\n  },\n  "instance": false\n}`
+        },
+        off: {
+          tag: 'po.tag',
+          title: 'Privacy: "off"',
+          desc: 'po.desc',
+          points: ['po.p1', 'po.p2', 'po.p3'],
+          code: `{\n  "cmd": "SET_ACTIVITY",\n  "args": {\n    "pid": 14820,\n    "activity": null\n  },\n  "nonce": "f47ac10b-58cc-4372-a567-0e02b2c3d479"\n}`
+        }
+      };
+
+      // =======================================================================
+      // 5. MASTER GSAP TIMELINE 75 DETIK (ANTI-OVERLAP & GEOMETRI PRESISI)
+      // =======================================================================
+      const SPATIAL_SPRING = 'back.out(1.22)';
+      const ELASTIC_SPRING = 'elastic.out(1, 0.78)';
+      const EFFECTS_SPRING = 'power2.out';
+
+      const masterTL = gsap.timeline({
+        paused: true,
+        onUpdate: syncHudAndToolbar,
+        onComplete: () => setPlayingUI(false)
+      });
+
+      gsap.set([
+        '#s1-left-card', '.s1-chip', '#s1-mystery-badge', '#s1-right-card',
+        '#s2-octagon-shield', '#s2-reject-badge', '#s2-worker-avatar', '#s2-reap-chip',
+        '#s3-card-1', '#s3-card-2', '#s3-card-3', '#s3-scanner-node',
+        '#s4-card-full', '#s4-card-minimal', '#s4-card-off', '#s5-hub'
+      ], { transformOrigin: '50% 50%' });
+
+      function transitionScene(tl, atTime, outSel, inSel) {
+        tl.call(() => audio.chord([523.25, 659.25, 783.99]), null, atTime);
+        tl.to(outSel, { x: -55, autoAlpha: 0, duration: 0.26, ease: EFFECTS_SPRING }, atTime);
+        tl.fromTo(inSel,
+          { x: 55, autoAlpha: 0 },
+          { x: 0, autoAlpha: 1, duration: 0.5, ease: SPATIAL_SPRING },
+          atTime + 0.16
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // BABAK 1 (0:00 - 0:15): FOKUS KIRI (0-7s) -> FOKUS KANAN + 3 CALLOUT (7-15s)
+      // -----------------------------------------------------------------------
+      masterTL.set('#scene-1', { autoAlpha: 1, x: 0 }, 0);
+      masterTL.set('#s1-left-card', { opacity: 1, scale: 1 }, 0);
+      masterTL.set('#s1-right-card', { opacity: 0.32, scale: 0.98 }, 0);
+
+      masterTL.from('.s1-chip', {
+        scale: 0.85,
+        opacity: 0,
+        stagger: 0.12,
+        duration: 0.48,
+        ease: SPATIAL_SPRING,
+        onStart: () => audio.tap(580)
+      }, 0.35);
+
+      // Kapsul paneKey: "tab-1" berjalan di rel y=435 dari x=590 dan berhenti persis di x=676 (tepi luar lencana ?)
+      masterTL.fromTo('#s1-panekey-pill',
+        { attr: { transform: 'translate(590, 435)' }, opacity: 0 },
+        { attr: { transform: 'translate(590, 435)' }, opacity: 1, duration: 0.3, onStart: () => audio.tap(640) },
+        2.6
+      );
+      masterTL.to('#s1-panekey-pill', {
+        attr: { transform: 'translate(676, 435)' },
+        duration: 2.2,
+        ease: 'power2.out'
+      }, 3.0);
+
+      masterTL.fromTo('#s1-mystery-badge',
+        { scale: 1 },
+        { scale: 1.12, duration: 0.28, yoyo: true, repeat: 1, ease: SPATIAL_SPRING, onStart: () => audio.tap(720) },
+        5.2
+      );
+
+      // 0:07 -> Geser Fokus Mata ke Kartu Kanan + 3 Sequential Callouts
+      masterTL.to('#s1-left-card', { opacity: 0.46, scale: 0.98, duration: 0.4, ease: EFFECTS_SPRING }, 7.0);
+      masterTL.to('#s1-right-card', {
+        opacity: 1,
+        scale: 1,
+        duration: 0.5,
+        ease: SPATIAL_SPRING,
+        onStart: () => audio.chord([587.33, 739.99, 880])
+      }, 7.0);
+
+      // Callout 1 (Logo OMP)
+      masterTL.to(['#s1-hl-1', '#s1-callout-1'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(660) }, 7.5);
+      // Callout 2 (Hitungan Armada)
+      masterTL.to('#s1-hl-1', { opacity: 0.25, duration: 0.25 }, 9.8);
+      masterTL.to(['#s1-hl-2', '#s1-callout-2'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(720) }, 9.9);
+      // Callout 3 (Prompt Aman)
+      masterTL.to('#s1-hl-2', { opacity: 0.25, duration: 0.25 }, 12.3);
+      masterTL.to(['#s1-hl-3', '#s1-callout-3'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(780) }, 12.4);
+
+      // -----------------------------------------------------------------------
+      // BABAK 2 (0:15 - 0:27): SUB-ADEGAN 2A (15-21s) & SUB-ADEGAN 2B (21-27s)
+      // -----------------------------------------------------------------------
+      transitionScene(masterTL, 14.8, '#scene-1', '#scene-2');
+      masterTL.set('#s2-sub-a', { autoAlpha: 1 }, 14.9);
+      masterTL.set('#s2-sub-b', { autoAlpha: 0 }, 14.9);
+
+      const quotaLabelEl = document.getElementById('s2-quota-label');
+      const quotaFillEl = document.getElementById('s2-quota-fill');
+      const shieldPathEl = document.getElementById('s2-shield-path');
+      const shieldIconBgEl = document.getElementById('s2-shield-icon-bg');
+      const shieldTitleEl = document.getElementById('s2-shield-title');
+
+      function renderQuota() {
+        if (!quotaLabelEl) return;
+        const full = dyn.quota >= 5;
+        quotaLabelEl.textContent = full ? t('quota.full') : t('quota.count', { n: dyn.quota });
+        quotaLabelEl.style.fill = full ? 'var(--md-sys-color-error)' : 'var(--md-sys-color-primary)';
+        quotaFillEl.style.fill = full ? 'var(--md-sys-color-error)' : 'var(--md-sys-color-primary)';
+        shieldPathEl.style.fill = full ? 'var(--md-sys-color-error-container)' : 'var(--md-sys-color-surface-container)';
+        shieldPathEl.style.stroke = full ? 'var(--md-sys-color-error)' : 'var(--md-sys-color-primary)';
+        shieldIconBgEl.style.fill = full ? 'var(--md-sys-color-error)' : 'var(--md-sys-color-primary)';
+        shieldTitleEl.textContent = full ? t('quota.gateFull') : t('quota.gate');
+      }
+
+      function setQuotaState(count) {
+        dyn.quota = count;
+        renderQuota();
+      }
+
+      function renderGate() {
+        if (!gateStatusEl) return;
+        const open = dyn.gate === 'open';
+        gateStatusEl.textContent = t(open ? 'gate.open' : 'gate.closed');
+        gateStatusEl.style.fill = open ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-error)';
+      }
+
+      function renderStateCount() {
+        if (stateCountEl) stateCountEl.textContent = t(dyn.stateKey);
+      }
+
+      masterTL.call(() => setQuotaState(0), null, 14.95);
+
+      // Kapsul #1..#5 masuk mengisi kuota dari 0/5 -> 5/5 PENUH!
+      const okCaps = gsap.utils.toArray('.s2-cap-ok');
+      okCaps.forEach((cap, idx) => {
+        const t0 = 15.2 + idx * 0.42;
+        const stepNum = idx + 1;
+        masterTL.fromTo(cap,
+          { attr: { transform: 'translate(525, 455)' }, opacity: 0 },
+          { attr: { transform: 'translate(930, 455)' }, opacity: 1, duration: 0.34, ease: 'power1.in', onStart: () => audio.tap(520 + idx * 45) },
+          t0
+        );
+        masterTL.to(cap, { opacity: 0, duration: 0.1 }, t0 + 0.34);
+        masterTL.to('#s2-quota-fill', { attr: { width: (448 / 5) * stepNum }, duration: 0.2, ease: EFFECTS_SPRING }, t0 + 0.32);
+        masterTL.call(() => setQuotaState(stepNum), null, t0 + 0.33);
+      });
+
+      // Kapsul #6..#10 menabrak tepi luar perisai (pusat kapsul x=930 + halfWidth 85 = 1015 tepat di tepi perisai!)
+      const errCaps = gsap.utils.toArray('.s2-cap-err');
+      errCaps.forEach((cap, idx) => {
+        const t0 = 17.55 + idx * 0.54;
+        const bounceY = idx % 2 === 0 ? 392 : 518;
+        masterTL.fromTo(cap,
+          { attr: { transform: 'translate(525, 455)' }, opacity: 0 },
+          {
+            attr: { transform: 'translate(930, 455)' },
+            opacity: 1,
+            duration: 0.32,
+            ease: 'power2.in',
+            onStart: () => audio.thud()
+          },
+          t0
+        );
+        // Pantul mundur bersih tanpa menembus perisai
+        masterTL.to(cap, {
+          attr: { transform: `translate(775, ${bounceY})` },
+          opacity: 0,
+          duration: 0.42,
+          ease: SPATIAL_SPRING
+        }, t0 + 0.32);
+
+        // Getaran mikro pada perisai tepat saat tumbukan
+        masterTL.fromTo('#s2-octagon-shield',
+          { x: 1210 },
+          { x: 1218, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' },
+          t0 + 0.32
+        );
+      });
+
+      masterTL.fromTo('#s2-reject-badge',
+        { scale: 0.7, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.38, ease: SPATIAL_SPRING },
+        17.88
+      );
+
+      // SUB-ADEGAN 2B (0:21 - 0:27): FADE-OUT 2A BERSIH, JAM BERPUTAR PRESISI DI svgOrigin: "460 440"
+      masterTL.to('#s2-sub-a', { autoAlpha: 0, duration: 0.28, ease: EFFECTS_SPRING }, 20.85);
+      masterTL.fromTo('#s2-sub-b',
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.4, ease: EFFECTS_SPRING, onStart: () => audio.tap(480) },
+        21.1
+      );
+
+      const digitalClockEl = document.getElementById('s2-digital-clock');
+      const clockProxy = { mins: 0 };
+      masterTL.set(['#s2-min-hand', '#s2-hour-hand'], { rotation: 0, svgOrigin: '460 440' }, 21.1);
+      masterTL.set('#s2-idle-ring', { strokeDashoffset: 754 }, 21.1);
+
+      // Jarum panjang 5 putaran (1800 deg) & jarum pendek 150 deg murni mengelilingi paku tengah (460, 440)!
+      masterTL.to('#s2-min-hand', {
+        rotation: 1800,
+        svgOrigin: '460 440',
+        duration: 3.2,
+        ease: 'power2.inOut'
+      }, 21.4);
+
+      masterTL.to('#s2-hour-hand', {
+        rotation: 150,
+        svgOrigin: '460 440',
+        duration: 3.2,
+        ease: 'power2.inOut'
+      }, 21.4);
+
+      masterTL.to('#s2-idle-ring', {
+        strokeDashoffset: 0,
+        duration: 3.2,
+        ease: 'power2.inOut'
+      }, 21.4);
+
+      masterTL.fromTo(clockProxy,
+        { mins: 0 },
+        {
+          mins: 5,
+          duration: 3.2,
+          ease: 'power2.inOut',
+          onUpdate: () => {
+            const m = Math.min(5, Math.floor(clockProxy.mins + 0.02));
+            if (digitalClockEl) digitalClockEl.textContent = `0${m}:00 Idle`;
+          }
+        },
+        21.4
+      );
+
+      // Tepat di 05:00 (24.6s): Detak jantung rata jadi garis lurus & Avatar Worker menyusut redup
+      masterTL.to('#s2-heartbeat-alive', { opacity: 0, duration: 0.22 }, 24.6);
+      masterTL.to('#s2-heartbeat-flat', { opacity: 1, duration: 0.22 }, 24.6);
+      masterTL.to('#s2-worker-avatar', { scale: 0.86, duration: 0.5, ease: SPATIAL_SPRING }, 24.6);
+      masterTL.to('#s2-cookie-active', { opacity: 0, duration: 0.25 }, 24.6);
+      masterTL.to('#s2-cookie-sleep', { opacity: 1, duration: 0.25 }, 24.6);
+      masterTL.fromTo('#s2-reap-chip',
+        { scale: 0.78, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.48, ease: SPATIAL_SPRING, onStart: () => audio.tap(420) },
+        24.85
+      );
+
+      // -----------------------------------------------------------------------
+      // BABAK 3 (0:27 - 0:42): SISTEM SPOTLIGHT 3 KARTU BENTO
+      // -----------------------------------------------------------------------
+      transitionScene(masterTL, 26.8, '#scene-2', '#scene-3');
+
+      const gateStatusEl = document.getElementById('s3-gate-status');
+      const storagePctEl = document.getElementById('s3-storage-pct');
+      const stateCountEl = document.getElementById('s3-state-count');
+
+      // --- SPOTLIGHT KARTU 1 (27.0s - 32.0s): #pendingEvents ---
+      masterTL.set('#s3-card-1', { opacity: 1, scale: 1.02 }, 27.0);
+      masterTL.set(['#s3-card-2', '#s3-card-3'], { opacity: 0.42, scale: 0.98 }, 27.0);
+      masterTL.call(() => {
+        dyn.gate = 'closed';
+        dyn.stateKey = 'state.loading';
+        renderGate();
+        renderStateCount();
+      }, null, 27.05);
+
+      // Kapsul ev1, ev2, ev3 datang berbaris rapi di depan gerbang tertutup
+      masterTL.fromTo('#s3-ev1',
+        { attr: { transform: 'translate(45, 115)' }, opacity: 0 },
+        { attr: { transform: 'translate(212, 115)' }, opacity: 1, duration: 0.45, ease: SPATIAL_SPRING, onStart: () => audio.tap(560) },
+        27.4
+      );
+      masterTL.fromTo('#s3-ev2',
+        { attr: { transform: 'translate(45, 115)' }, opacity: 0 },
+        { attr: { transform: 'translate(148, 115)' }, opacity: 1, duration: 0.45, ease: SPATIAL_SPRING, onStart: () => audio.tap(600) },
+        27.9
+      );
+      masterTL.fromTo('#s3-ev3',
+        { attr: { transform: 'translate(45, 115)' }, opacity: 0 },
+        { attr: { transform: 'translate(84, 115)' }, opacity: 1, duration: 0.45, ease: SPATIAL_SPRING, onStart: () => audio.tap(640) },
+        28.4
+      );
+
+      // Bar storage.get() mengisi 0% -> 100%
+      const storageProxy = { pct: 0 };
+      masterTL.to('#s3-storage-bar', { attr: { width: 384 }, duration: 2.1, ease: 'power1.inOut' }, 27.4);
+      masterTL.fromTo(storageProxy,
+        { pct: 0 },
+        {
+          pct: 100,
+          duration: 2.1,
+          ease: 'power1.inOut',
+          onUpdate: () => {
+            if (storagePctEl) storagePctEl.textContent = `${Math.round(storageProxy.pct)}%`;
+          }
+        },
+        27.4
+      );
+
+      // Tepat saat 100% (29.55s): Gerbang terbuka ke atas & 3 kapsul mengalir masuk ke #state!
+      masterTL.to('#s3-gate-bar', {
+        attr: { transform: 'translate(254, -46)' },
+        opacity: 0.25,
+        duration: 0.38,
+        ease: SPATIAL_SPRING,
+        onStart: () => {
+          audio.tap(760);
+          dyn.gate = 'open';
+          renderGate();
+        }
+      }, 29.55);
+
+      masterTL.to(['#s3-ev1', '#s3-ev2', '#s3-ev3'], {
+        attr: { transform: 'translate(350, 115)' },
+        opacity: 0,
+        stagger: 0.16,
+        duration: 0.48,
+        ease: 'power2.inOut',
+        onComplete: () => {
+          dyn.stateKey = 'state.added';
+          renderStateCount();
+        }
+      }, 29.95);
+
+      // --- SPOTLIGHT KARTU 2 (32.0s - 37.0s): Y-SPLITTER last-status.db ---
+      masterTL.to('#s3-card-1', { opacity: 0.42, scale: 0.98, duration: 0.35, ease: EFFECTS_SPRING }, 32.0);
+      masterTL.to('#s3-card-2', { opacity: 1, scale: 1.02, duration: 0.4, ease: SPATIAL_SPRING, onStart: () => audio.tap(640) }, 32.0);
+
+      // paneKey masuk dari kiri ke titik cabang scanner (165, 155)
+      masterTL.fromTo('#s3-y-input',
+        { attr: { transform: 'translate(54, 155)' }, opacity: 0 },
+        { attr: { transform: 'translate(165, 155)' }, opacity: 1, duration: 0.75, ease: 'power2.inOut' },
+        32.4
+      );
+      masterTL.to('#s3-y-input', { opacity: 0, duration: 0.15 }, 33.15);
+      masterTL.fromTo('#s3-scanner-node',
+        { scale: 1 },
+        { scale: 1.2, duration: 0.22, yoyo: true, repeat: 1, onStart: () => audio.tap(740) },
+        33.15
+      );
+
+      // Cabang atas mengeluarkan lencana 8-Leaf Scallop OMP + Checking..., cabang bawah menjatuhkan prompt ke Tong Sampah!
+      masterTL.fromTo('#s3-y-out-safe',
+        { attr: { transform: 'translate(185, 130)' }, opacity: 0 },
+        { attr: { transform: 'translate(318, 78)' }, opacity: 1, duration: 0.75, ease: SPATIAL_SPRING },
+        33.45
+      );
+      masterTL.fromTo('#s3-y-prompt',
+        { attr: { transform: 'translate(165, 155)' }, opacity: 1 },
+        { attr: { transform: 'translate(250, 242)' }, duration: 0.48, ease: 'power1.in' },
+        33.45
+      );
+      masterTL.to('#s3-y-prompt', {
+        attr: { transform: 'translate(352, 242)' },
+        opacity: 0,
+        duration: 0.45,
+        ease: 'power2.in',
+        onComplete: () => audio.thud()
+      }, 33.93);
+
+      // --- SPOTLIGHT KARTU 3 (37.0s - 42.0s): KATUP LAJU 2 GERBANG SERI ---
+      masterTL.to('#s3-card-2', { opacity: 0.42, scale: 0.98, duration: 0.35, ease: EFFECTS_SPRING }, 37.0);
+      masterTL.to('#s3-card-3', { opacity: 1, scale: 1.02, duration: 0.4, ease: SPATIAL_SPRING, onStart: () => audio.tap(700) }, 37.0);
+
+      // 3 kapsul beruntun masuk ke Gerbang A (x=140) lalu melebur jadi 1
+      ['#s3-b1', '#s3-b2', '#s3-b3'].forEach((sel, i) => {
+        masterTL.fromTo(sel,
+          { attr: { cx: 36 }, opacity: 1 },
+          { attr: { cx: 140 }, opacity: 0, duration: 0.42, ease: 'power1.in' },
+          37.3 + i * 0.22
+        );
+      });
+
+      // Paket 1 (Kembar #lastPayload) berjalan ke Gerbang B (x=276) lalu dibuang ke bawah (y=245)
+      masterTL.fromTo('#s3-pkt-dup',
+        { attr: { transform: 'translate(140, 128)' }, opacity: 1 },
+        { attr: { transform: 'translate(276, 128)' }, duration: 0.55, ease: 'power1.inOut' },
+        38.25
+      );
+      masterTL.to('#s3-pkt-dup', {
+        attr: { transform: 'translate(276, 248)' },
+        opacity: 0,
+        duration: 0.45,
+        ease: 'power2.in',
+        onStart: () => audio.thud()
+      }, 38.85);
+
+      // Paket 2 (Baru) berjalan dari Gerbang A -> menembus Gerbang B -> lolos ke IPC (x=388)!
+      masterTL.fromTo('#s3-pkt-new',
+        { attr: { transform: 'translate(140, 128)' }, opacity: 1 },
+        { attr: { transform: 'translate(388, 128)' }, duration: 0.85, ease: 'power2.out', onStart: () => audio.tap(800) },
+        39.5
+      );
+      masterTL.fromTo('#s3-ipc-ok-badge',
+        { scale: 0.7, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.4, ease: SPATIAL_SPRING },
+        40.25
+      );
+
+      // Pulihkan ketiga kartu Bento terang bersama di penghujung Babak 3
+      masterTL.to(['#s3-card-1', '#s3-card-2', '#s3-card-3'], {
+        opacity: 1,
+        scale: 1,
+        duration: 0.35,
+        ease: EFFECTS_SPRING
+      }, 41.2);
+
+      // -----------------------------------------------------------------------
+      // BABAK 4 (0:42 - 1:03): SUB-ADEGAN 4A (42-53s) & SHARED Y-AXIS 4B (53-63s)
+      // -----------------------------------------------------------------------
+      transitionScene(masterTL, 41.8, '#scene-3', '#scene-4');
+      masterTL.set('#s4-sub-a', { autoAlpha: 1, y: 0 }, 41.9);
+      masterTL.set('#s4-sub-b', { autoAlpha: 0, y: 70 }, 41.9);
+
+      masterTL.from(['#s4-card-full', '#s4-card-minimal', '#s4-card-off'], {
+        y: 34,
+        opacity: 0,
+        stagger: 0.14,
+        duration: 0.5,
+        ease: SPATIAL_SPRING
+      }, 42.2);
+
+      // Di Kartu Minimal: Pita sensor menyapu "- my-app" dan "· Checking status" menjadi lencana Disensor!
+      masterTL.fromTo('#s4a-sweep-1',
+        { attr: { x: 560 } },
+        { attr: { x: 1020 }, duration: 0.9, ease: 'power2.inOut', onStart: () => audio.tap(680) },
+        47.6
+      );
+      masterTL.to('#s4a-raw-proj', { opacity: 0, duration: 0.15 }, 48.05);
+      masterTL.to('#s4a-lock-proj', { opacity: 1, duration: 0.3, ease: SPATIAL_SPRING }, 48.1);
+
+      masterTL.fromTo('#s4a-sweep-2',
+        { attr: { x: 560 } },
+        { attr: { x: 1020 }, duration: 0.9, ease: 'power2.inOut', onStart: () => audio.tap(740) },
+        48.8
+      );
+      masterTL.to('#s4a-raw-prog', { opacity: 0, duration: 0.15 }, 49.25);
+      masterTL.to('#s4a-lock-prog', { opacity: 1, duration: 0.3, ease: SPATIAL_SPRING }, 49.3);
+
+      // 0:53 -> Transisi Vertikal (Shared Y-Axis) ke Diagram Besar Pipa Lokal discord-ipc-0
+      masterTL.to('#s4-sub-a', {
+        y: -70,
+        autoAlpha: 0,
+        duration: 0.36,
+        ease: EFFECTS_SPRING
+      }, 52.8);
+      masterTL.fromTo('#s4-sub-b',
+        { y: 70, autoAlpha: 0 },
+        {
+          y: 0,
+          autoAlpha: 1,
+          duration: 0.52,
+          ease: SPATIAL_SPRING,
+          onStart: () => audio.chord([523.25, 659.25, 880])
+        },
+        53.05
+      );
+
+      // JSON masuk ke mesin pengemas encodeFrame(), lalu keluar sebagai Gerbong 3 Sekat di pipa tengah
+      masterTL.fromTo('#s4b-raw-json',
+        { scale: 1, x: 120, opacity: 1 },
+        { scale: 0.65, x: 225, opacity: 0, duration: 0.55, ease: 'power2.in' },
+        53.9
+      );
+
+      // Gerbong [ 4B Opcode: 1 | 4B Length: 142 | JSON SET_ACTIVITY ] meluncur di tengah pipa lalu masuk ke Decoder
+      masterTL.fromTo('#s4b-binary-train',
+        { attr: { transform: 'translate(-260, 456)' } },
+        {
+          attr: { transform: 'translate(495, 456)' },
+          duration: 2.0,
+          ease: SPATIAL_SPRING,
+          onStart: () => audio.tap(620)
+        },
+        54.45
+      );
+
+      masterTL.to('#s4b-binary-train', {
+        attr: { transform: 'translate(1260, 456)' },
+        duration: 2.6,
+        ease: 'power1.inOut'
+      }, 57.6);
+
+      // 3 Langkah Pembacaan Sekat Berurutan di createFrameDecoder() Discord Desktop
+      masterTL.to('#s4b-step-1', { opacity: 1, duration: 0.3, onStart: () => audio.tap(660) }, 58.1);
+      masterTL.to('#s4b-step-2', { opacity: 1, duration: 0.3, onStart: () => audio.tap(740) }, 59.1);
+      masterTL.to('#s4b-step-3', {
+        opacity: 1,
+        duration: 0.35,
+        onStart: () => audio.chord([659.25, 783.99, 1046.5])
+      }, 60.1);
+
+      // -----------------------------------------------------------------------
+      // BABAK 5 (1:03 - 1:15): ORBIT TRIGONOMETRI TEGAK LURUS 6 MODUL
+      // -----------------------------------------------------------------------
+      transitionScene(masterTL, 62.8, '#scene-4', '#scene-5');
+
+      masterTL.from('#s5-hub', {
+        scale: 0.68,
+        opacity: 0,
+        duration: 0.55,
+        ease: ELASTIC_SPRING
+      }, 63.2);
+
+      masterTL.from('.s5-mod-card', {
+        opacity: 0,
+        stagger: 0.1,
+        duration: 0.45,
+        ease: EFFECTS_SPRING,
+        onStart: () => audio.tap(700)
+      }, 63.5);
+
+      masterTL.set({}, {}, TOTAL_DURATION);
+
+      // =======================================================================
+      // 6. KONTROL INTERAKTIF TOOLBAR, CONTEXT PILL, & MODAL SIDE SHEET
+      // =======================================================================
+      const elQuickStart = document.getElementById('btn-quick-start');
+      const elBtnPlayPause = document.getElementById('btn-play-pause');
+      const elPlayIcon = document.getElementById('play-icon');
+      const elPlayLabel = document.getElementById('play-label');
+      const elBtnReplay = document.getElementById('btn-replay');
+      const elBtnMute = document.getElementById('btn-mute');
+      const elMuteIcon = document.getElementById('mute-icon');
+      const elBtnTheme = document.getElementById('btn-theme');
+      const elThemeIcon = document.getElementById('theme-icon');
+
+      const elHudChipText = document.getElementById('hud-chapter-text');
+      const elCtxProb = document.getElementById('ctx-prob');
+      const elCtxMech = document.getElementById('ctx-mech');
+      const elCtxRes = document.getElementById('ctx-res');
+      const elSubtitleText = document.getElementById('subtitle-text');
+      const elTimeReadout = document.getElementById('time-readout');
+      const elTrack = document.getElementById('scrubber-track');
+      const elTrackFill = document.getElementById('scrubber-fill');
+      const elTrackHandle = document.getElementById('scrubber-handle');
+
+      const chapButtons = Array.from(document.querySelectorAll('.m3-chap-btn'));
+      const segButtons = Array.from(document.querySelectorAll('.m3-seg-btn'));
+
+      const elScrim = document.getElementById('sheet-scrim');
+      const elSideSheet = document.getElementById('side-sheet');
+      const elSheetTag = document.getElementById('sheet-tag');
+      const elSheetTitle = document.getElementById('sheet-title');
+      const elSheetDesc = document.getElementById('sheet-desc');
+      const elSheetPoints = document.getElementById('sheet-points');
+      const elSheetCode = document.getElementById('sheet-code');
+      const elBtnCloseSheet = document.getElementById('btn-close-sheet');
+
+      function formatTime(sec) {
+        const clamped = Math.max(0, Math.min(TOTAL_DURATION, Math.floor(sec)));
+        const m = Math.floor(clamped / 60);
+        const s = String(clamped % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updatePlayLabels(playing) {
+        elPlayIcon.textContent = playing ? 'pause' : 'play_arrow';
+        elPlayLabel.textContent = t(playing ? 'btn.pause' : 'btn.play');
+      }
+
+      function setPlayingUI(playing) {
+        updatePlayLabels(playing);
+        if (playing) {
+          elQuickStart.classList.add('hidden-pill');
+        }
+      }
+
+      function resetPrivacyCardHighlight() {
+        gsap.to(['#s4-card-full', '#s4-card-minimal', '#s4-card-off'], {
+          opacity: 1,
+          scale: 1,
+          duration: 0.22,
+          overwrite: 'auto'
+        });
+      }
+
+      function syncHudAndToolbar() {
+        const time = masterTL.time();
+        const pct = (time / TOTAL_DURATION) * 100;
+
+        elTrackFill.style.width = `${pct}%`;
+        elTrackHandle.style.left = `${pct}%`;
+        elTrack.setAttribute('aria-valuenow', String(Math.round(time)));
+        elTimeReadout.textContent = `${formatTime(time)} / 1:15`;
+
+        // Sinkronisasi subtitle detik-demi-detik (teks diambil dari kamus bahasa aktif)
+        const sub = SUBTITLES.find((s) => time >= s.start && time < s.end);
+        if (sub) {
+          const subText = t(sub.key);
+          if (elSubtitleText.textContent !== subText) {
+            elSubtitleText.textContent = subText;
+          }
+        }
+
+        // Sinkronisasi assist chip, M3 top context pill, & connected button group
+        const subScene = SUB_SCENES.find((s) => time >= s.start && time < s.end) || SUB_SCENES[SUB_SCENES.length - 1];
+        const chip = t(subScene.chip);
+        const prob = t(subScene.prob);
+        const mech = t(subScene.mech);
+        const res = t(subScene.res);
+        if (elHudChipText.textContent !== chip) {
+          elHudChipText.textContent = chip;
+        }
+        if (elCtxProb.textContent !== prob || elCtxMech.textContent !== mech || elCtxRes.textContent !== res) {
+          elCtxProb.textContent = prob;
+          elCtxMech.textContent = mech;
+          elCtxRes.textContent = res;
+        }
+        chapButtons.forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.chap) === subScene.chap);
+        });
+      }
+
+      function togglePlay() {
+        audio.unlock();
+        elQuickStart.classList.add('hidden-pill');
+        closeSheet();
+        resetPrivacyCardHighlight();
+
+        if (masterTL.progress() >= 0.999) {
+          masterTL.restart();
+          setPlayingUI(true);
+          return;
+        }
+        if (masterTL.paused()) {
+          masterTL.play();
+          setPlayingUI(true);
+        } else {
+          masterTL.pause();
+          setPlayingUI(false);
+        }
+      }
+
+      elQuickStart.addEventListener('click', togglePlay);
+      elBtnPlayPause.addEventListener('click', togglePlay);
+
+      elBtnReplay.addEventListener('click', () => {
+        audio.unlock();
+        audio.tap(520);
+        closeSheet();
+        resetPrivacyCardHighlight();
+        masterTL.restart();
+        setPlayingUI(true);
+      });
+
+      // Mute / Unmute SFX
+      elBtnMute.addEventListener('click', () => {
+        audio.unlock();
+        audio.muted = !audio.muted;
+        elMuteIcon.textContent = audio.muted ? 'volume_off' : 'volume_up';
+        if (!audio.muted) audio.tap(660);
+      });
+
+      // Light / Dark Mode M3 Toggle
+      elBtnTheme.addEventListener('click', () => {
+        audio.unlock();
+        audio.tap(700);
+        const root = document.documentElement;
+        const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', nextTheme);
+        elThemeIcon.textContent = nextTheme === 'dark' ? 'light_mode' : 'dark_mode';
+      });
+
+      // Connected Button Group Babak 1 - 5
+      chapButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          elQuickStart.classList.add('hidden-pill');
+          closeSheet();
+          resetPrivacyCardHighlight();
+
+          const target = Number(btn.dataset.seek);
+          audio.scrubbing = true;
+          masterTL.seek(target, false);
+          audio.scrubbing = false;
+          audio.tap(620);
+          masterTL.play();
+          setPlayingUI(true);
+          syncHudAndToolbar();
+        });
+      });
+
+      // Scrubber Pointer Dragging Mulus
+      let isDragging = false;
+      function seekFromPointer(clientX) {
+        const rect = elTrack.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        masterTL.time(ratio * TOTAL_DURATION);
+        syncHudAndToolbar();
+      }
+
+      elTrack.addEventListener('pointerdown', (e) => {
+        audio.unlock();
+        elQuickStart.classList.add('hidden-pill');
+        isDragging = true;
+        audio.scrubbing = true;
+        elTrack.setPointerCapture(e.pointerId);
+        seekFromPointer(e.clientX);
+      });
+
+      elTrack.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        seekFromPointer(e.clientX);
+      });
+
+      const endScrub = () => {
+        isDragging = false;
+        audio.scrubbing = false;
+      };
+      elTrack.addEventListener('pointerup', endScrub);
+      elTrack.addEventListener('pointercancel', endScrub);
+
+      // Modal Side Sheet Helper
+      function renderSheet(doc) {
+        elSheetTag.textContent = t(doc.tag);
+        elSheetTitle.textContent = t(doc.title);
+        elSheetDesc.textContent = t(doc.desc);
+        elSheetPoints.replaceChildren(...doc.points.map((p) => {
+          const item = document.createElement('div');
+          item.textContent = t(p);
+          return item;
+        }));
+        elSheetCode.textContent = t(doc.code);
+      }
+
+      function openSheet(doc) {
+        openDoc = doc;
+        renderSheet(doc);
+        elScrim.classList.add('open');
+        elSideSheet.classList.add('open');
+        elSideSheet.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeSheet() {
+        openDoc = null;
+        elScrim.classList.remove('open');
+        elSideSheet.classList.remove('open');
+        elSideSheet.setAttribute('aria-hidden', 'true');
+      }
+
+      elBtnCloseSheet.addEventListener('click', closeSheet);
+      elScrim.addEventListener('click', closeSheet);
+
+      // Segmented Button Privasi (Full | Minimal | Off) -> Fokus ke Sub-Adegan 4A & Buka Side Sheet
+      function selectPrivacyMode(mode, shouldOpenSheet = false) {
+        audio.unlock();
+        audio.tap(680);
+        elQuickStart.classList.add('hidden-pill');
+
+        segButtons.forEach((b) => {
+          const isMatch = b.dataset.priv === mode;
+          b.classList.toggle('active', isMatch);
+          const capLabel = b.dataset.priv.charAt(0).toUpperCase() + b.dataset.priv.slice(1);
+          b.innerHTML = isMatch
+            ? `<span class="material-symbols-rounded" style="font-size:14px;">check</span>${capLabel}`
+            : capLabel;
+        });
+
+        // Pastikan berada di Sub-Adegan 4A (setelah sapuan pita sensor selesai di detik 50.0)
+        const now = masterTL.time();
+        if (now < 42.5 || now > 52.4) {
+          audio.scrubbing = true;
+          masterTL.pause(50.0, false);
+          audio.scrubbing = false;
+          setPlayingUI(false);
+          syncHudAndToolbar();
+        }
+
+        const cardMap = {
+          full: '#s4-card-full',
+          minimal: '#s4-card-minimal',
+          off: '#s4-card-off'
+        };
+        Object.entries(cardMap).forEach(([key, sel]) => {
+          gsap.to(sel, {
+            opacity: key === mode ? 1 : 0.44,
+            scale: key === mode ? 1.02 : 0.98,
+            duration: 0.28,
+            ease: SPATIAL_SPRING,
+            overwrite: 'auto'
+          });
+        });
+
+        if (shouldOpenSheet && PRIVACY_DOCS[mode]) {
+          masterTL.pause();
+          setPlayingUI(false);
+          openSheet(PRIVACY_DOCS[mode]);
+        }
+      }
+
+      segButtons.forEach((btn) => {
+        btn.addEventListener('click', () => selectPrivacyMode(btn.dataset.priv, true));
+      });
+
+      document.querySelectorAll('[data-priv-card]').forEach((card) => {
+        card.addEventListener('click', () => selectPrivacyMode(card.dataset.privCard, true));
+      });
+
+      // Klik Kapsul 6 Modul di Babak 5 -> Buka M3 Modal Side Sheet
+      document.querySelectorAll('[data-module]').forEach((card) => {
+        card.addEventListener('click', () => {
+          audio.unlock();
+          audio.tap(740);
+          const modName = card.dataset.module;
+          const doc = MODULE_DOCS[modName];
+          if (!doc) return;
+          masterTL.pause();
+          setPlayingUI(false);
+          openSheet(doc);
+        });
+      });
+
+      // =======================================================================
+      // 7. PERGANTIAN BAHASA EN | ID (default EN, pilihan disimpan di localStorage)
+      // =======================================================================
+      const langButtons = Array.from(document.querySelectorAll('.m3-lang-btn'));
+
+      function syncLangUI() {
+        langButtons.forEach((btn) => {
+          const on = btn.dataset.lang === currentLang;
+          btn.classList.toggle('active', on);
+          btn.setAttribute('aria-pressed', String(on));
+        });
+      }
+
+      // Teks statis yang punya data-i18n / data-i18n-aria / data-i18n-title
+      function applyStaticText() {
+        document.documentElement.lang = currentLang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+          el.setAttribute('aria-label', t(el.dataset.i18nAria));
+        });
+        document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+          el.setAttribute('title', t(el.dataset.i18nTitle));
+        });
+      }
+
+      // Teks dinamis dirender ulang dari state yang sudah ada, tanpa menyentuh timeline
+      function refreshDynamicText() {
+        renderQuota();
+        renderGate();
+        renderStateCount();
+        updatePlayLabels(!masterTL.paused() && masterTL.progress() < 0.999);
+        syncHudAndToolbar();
+        if (openDoc) renderSheet(openDoc);
+      }
+
+      function setLanguage(next) {
+        currentLang = next === 'id' ? 'id' : 'en';
+        try {
+          window.localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+        } catch (_) {
+          // Penyimpanan tidak tersedia: pilihan bahasa hanya berlaku sampai halaman ditutup
+        }
+        syncLangUI();
+        applyStaticText();
+        refreshDynamicText();
+      }
+
+      langButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.unlock();
+          audio.tap(660);
+          setLanguage(btn.dataset.lang);
+        });
+      });
+
+      // Pintasan Keyboard (Spasi untuk Play/Pause, Escape untuk tutup Side Sheet)
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape') {
+          closeSheet();
+        } else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') {
+          e.preventDefault();
+          togglePlay();
+        }
+      });
+
+      syncLangUI();
+      applyStaticText();
+      refreshDynamicText();
+    })();
+  </script>
+</body>
+</html>
