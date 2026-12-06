@@ -698,3 +698,38 @@ test('bot name survives serializeState/deserializeState round-trip', () => {
   const bare = deserializeState({ panes: { 'a:b': { state: 'done', bot: 42 } } })
   assert.equal('bot' in bare.panes.get('a:b'), false)
 })
+
+const CANARIES = ['secret-bank-api', 'feat/nda-client', 'SalaryBot', 'Running prod migration']
+const squash = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+function canaryScenario({ bot }) {
+  const state = createPresenceState()
+  applyWorktreeCreated(state, { worktreeId: 'w1', path: '/repos/secret-bank-api', branch: 'feat/nda-client' })
+  applyAgentStatus(state, { paneKey: 'p1', worktreeId: 'w1', state: 'working', receivedAt: 1 })
+  applyAgentIdentities(state, new Map([['p1', {
+    agent: 'claude', receivedAt: 1, progress: 'Running prod migration', ...(bot ? { bot: 'SalaryBot' } : {})
+  }]]))
+  return {
+    state,
+    focus: { displayName: 'secret-bank-api', branch: 'feat/nda-client', worktreeId: 'w1', terminals: [] },
+    header: '{workspace} · {branch}'
+  }
+}
+
+test('privacy canary: minimal and off publish no project, branch, bot, or tool progress', () => {
+  const scenarios = [canaryScenario({ bot: false }), canaryScenario({ bot: true })]
+  const published = (privacy) => scenarios
+    .map((scenario) => JSON.stringify(buildActivity({ ...scenario, privacy }) ?? null))
+    .join('\n')
+
+  const full = published('full')
+  for (const token of CANARIES) {
+    assert.ok(squash(full).includes(squash(token)), `full privacy must carry ${token}, or the canary proves nothing: ${full}`)
+  }
+  for (const privacy of ['minimal', 'off']) {
+    const output = published(privacy)
+    for (const token of CANARIES) {
+      assert.ok(!squash(output).includes(squash(token)), `${privacy} leaked ${token}: ${output}`)
+    }
+  }
+})
