@@ -1,5 +1,5 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, posix, win32 } from 'node:path';
 import { createRequire } from 'node:module';
 import { stripVTControlCharacters } from 'node:util';
 export const AGENT_STATE_DIR_NAME = 'agent-hooks';
@@ -7,24 +7,25 @@ export const AGENT_STATE_FILE_NAME = 'last-status.json';
 export const AGENT_STATE_MAX_BYTES = 2 * 1024 * 1024;
 export const AGENT_ENTRY_LIMIT = 512;
 export function resolveUserDataDir(platform = process.platform, env = process.env, override) {
-    if (typeof override === 'string' && isAbsolute(override.trim())) {
+    const path = platform === 'win32' ? win32 : posix;
+    if (typeof override === 'string' && path.isAbsolute(override.trim())) {
         return override.trim();
     }
     if (platform === 'win32') {
         const profile = env['USERPROFILE'];
-        return profile ? join(profile, 'AppData', 'Roaming', 'Orca') : null;
+        return profile ? path.join(profile, 'AppData', 'Roaming', 'Orca') : null;
     }
     if (platform === 'darwin') {
         const home = env['HOME'];
-        return home ? join(home, 'Library', 'Application Support', 'Orca') : null;
+        return home ? path.join(home, 'Library', 'Application Support', 'Orca') : null;
     }
     const home = env['HOME'];
     if (!home) {
         return null;
     }
     const xdg = env['XDG_CONFIG_HOME'];
-    const base = xdg && isAbsolute(xdg) ? xdg : join(home, '.config');
-    return join(base, 'Orca');
+    const base = xdg && path.isAbsolute(xdg) ? xdg : path.join(home, '.config');
+    return path.join(base, 'Orca');
 }
 export function resolveAgentStateFile(agentStateDir) {
     const userData = resolveUserDataDir(process.platform, process.env, agentStateDir);

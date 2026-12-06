@@ -53,7 +53,7 @@ test('resolveUserDataDir follows the platform conventions', () => {
   )
   assert.equal(
     resolveUserDataDir('win32', { USERPROFILE: 'C:\\Users\\someone' }),
-    join('C:\\Users\\someone', 'AppData', 'Roaming', 'Orca')
+    'C:\\Users\\someone\\AppData\\Roaming\\Orca'
   )
   assert.equal(resolveUserDataDir('linux', { HOME: '/home/someone' }), '/home/someone/.config/Orca')
   assert.equal(
@@ -221,7 +221,7 @@ test('readAgentImages keeps only usable entries', () => {
 })
 
 test('resolveAgentStateFile joins the host state path', () => {
-  assert.equal(resolveAgentStateFile('/custom'), '/custom/agent-hooks/last-status.json')
+  assert.equal(resolveAgentStateFile('/custom'), join('/custom', 'agent-hooks', 'last-status.json'))
   const home = process.env['HOME']
   if (process.platform === 'darwin' && typeof home === 'string' && home) {
     assert.equal(
