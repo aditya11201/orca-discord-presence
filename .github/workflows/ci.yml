@@ -17,9 +17,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
-      # Why: Orca installs the plugin directory as-is with no build step, so a
-      # dist/ that lags behind src/ ships a stale plugin to every user. Fail the
-      # build rather than let the two drift.
       - name: dist/ is up to date with src/
         run: |
           if ! git diff --quiet -- dist; then

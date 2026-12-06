@@ -1,9 +1,3 @@
-/**
- * Drives `main.mjs` through a fake `orca` host — the same shape the real worker
- * runtime builds in `plugin-host-runtime.ts`. These assert what the plugin
- * guarantees whether Discord is reachable or not; a host that has Discord
- * running gets real connections here, a host without one gets the failure path.
- */
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -14,8 +8,6 @@ import { fileURLToPath } from 'node:url'
 
 import activate, { deactivate, DEFAULT_CLIENT_ID } from '../dist/main.mjs'
 
-// The worker shells out to the `orca` CLI for chat and terminal identities; a
-// missing executable keeps these tests hermetic instead of querying the host's Orca.
 process.env['ORCA_CLI_COMMAND'] = join(tmpdir(), 'orca-cli-absent-for-tests')
 
 function createFakeOrca({
@@ -102,7 +94,6 @@ function createFakeOrca({
   }
 }
 
-/** Lets the runtime's own awaited chain settle without leaning on timers. */
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
 function deferred() {
@@ -115,8 +106,6 @@ test('activate registers the manifest commands and event handlers', async () => 
   const fake = createFakeOrca()
   await activate(fake.orca)
   await settle()
-  // Read from the manifest rather than a literal: a command added to one and
-  // not the other then fails here instead of silently missing from the palette.
   const manifest = JSON.parse(
     readFileSync(fileURLToPath(new URL('../orca-plugin.json', import.meta.url)), 'utf8')
   )
@@ -241,7 +230,6 @@ test('survives with Discord absent', async () => {
 })
 
 test('the shipped application id is a plausible Discord snowflake', () => {
-  // 17-20 digits: Discord ids are 64-bit snowflakes rendered in decimal.
   assert.match(DEFAULT_CLIENT_ID, /^\d{17,20}$/)
 })
 
@@ -303,13 +291,11 @@ test('the header command takes a string argument and persists it', async () => {
   })
   assert.equal(fake.stored.header, 'My Fleet')
 
-  // Object forms a host or keybinding might send.
   await fake.invoke('presence.header', { header: 'Squad' })
   assert.equal(fake.stored.header, 'Squad')
   await fake.invoke('presence.header', { value: 'Crew' })
   assert.equal(fake.stored.header, 'Crew')
 
-  // An empty string is a value: it hides the header.
   const hidden = await fake.invoke('presence.header', '')
   assert.equal(hidden.header, '')
   assert.equal(fake.stored.header, '')
@@ -325,7 +311,6 @@ test('a workspace header resolves at full privacy and masks at minimal', async (
   assert.equal(full.header, '{workspace} · {branch}')
   assert.equal(full.headerText, 'orca-discord-presence · feat/presence')
 
-  // full → minimal: the template stays, its resolved names do not.
   await fake.invoke('presence.privacy')
   const masked = await fake.invoke('presence.status')
   assert.equal(masked.privacy, 'minimal')
@@ -365,7 +350,6 @@ test('agent state is persisted so a reaped worker can rehydrate', async () => {
   const persisted = first.storage.get('presence-state')
   assert.ok(persisted, 'expected state in storage')
 
-  // Simulate the re-fork: a fresh host whose storage already holds the state.
   const second = createFakeOrca()
   second.storage.set('presence-state', persisted)
   await activate(second.orca)
@@ -384,8 +368,6 @@ test('the elapsed timer counts the session, not each stretch of work', async () 
   assert.ok(started > 0, 'the session stamp is written on activation')
   assert.equal(fake.storage.get('session-since'), started)
 
-  // working → done → working must not move the clock: an agent starting or
-  // finishing changes the status line, never how long Orca has been open.
   for (const state of ['working', 'done', 'working']) {
     await fake.emit('agent.status.changed', {
       workspaceId: 'w1',
@@ -398,7 +380,6 @@ test('the elapsed timer counts the session, not each stretch of work', async () 
     assert.equal(fake.storage.get('session-since'), started)
   }
 
-  // A reaped worker restoring its state continues the same timer.
   const second = createFakeOrca()
   second.storage.set('session-since', started)
   second.storage.set('presence-state', fake.storage.get('presence-state'))
@@ -415,7 +396,6 @@ test('a legacy busy-since stamp is adopted as the session start', async () => {
   await activate(fake.orca)
   await settle()
 
-  // Adopted, not restarted: upgrading keeps the current session's timer.
   assert.equal((await fake.invoke('presence.status')).sessionStartedAt, legacy)
   assert.equal(fake.storage.get('session-since'), legacy)
   assert.equal(fake.storage.get('busy-since'), undefined, 'the legacy key is removed')
@@ -445,13 +425,11 @@ test('the privacy command takes a level argument and persists it', async () => {
   assert.deepEqual(await fake.invoke('presence.privacy', 'full'), { privacy: 'full' })
   assert.equal(fake.stored.privacy, 'full')
 
-  // Object forms a host or automation might send.
   await fake.invoke('presence.privacy', { privacy: 'off' })
   assert.equal(fake.stored.privacy, 'off')
   await fake.invoke('presence.privacy', { level: 'minimal' })
   assert.equal(fake.stored.privacy, 'minimal')
 
-  // Anything that is not a level means "no argument", which cycles.
   assert.deepEqual(await fake.invoke('presence.privacy', 'sometimes'), { privacy: 'off' })
   await deactivate()
 })
@@ -468,10 +446,6 @@ test('reconnect reports the connection state instead of throwing', async () => {
   })
   await settle()
 
-  // Discord may or may not be running on the host — the machine running the
-  // suite is the same machine the developer's Discord is open on. The contract
-  // that holds either way: the command reports state instead of rejecting, and
-  // the fleet summary it was given is what comes back.
   const status = await fake.invoke('presence.reconnect')
   assert.equal(typeof status.connected, 'boolean')
   assert.equal(status.summary.working, 1)
@@ -550,9 +524,6 @@ test('malformed events do not take the worker down', async () => {
 })
 
 test('a pinned logo still learns which agent each pane runs', async () => {
-  // Regression: the identity read used to be gated on `dynamicAgentImage`, so
-  // pinning the logo also stopped recording identities — turning the logo back
-  // on later showed the fallback until a fresh status event happened to arrive.
   const dir = mkdtempSync(join(tmpdir(), 'presence-identity-'))
   mkdirSync(join(dir, 'agent-hooks'), { recursive: true })
   writeFileSync(
@@ -574,8 +545,6 @@ test('a pinned logo still learns which agent each pane runs', async () => {
   await settle()
 
   const status = await fake.invoke('presence.status')
-  // The report still names the latest agent — that is the point: it is what the
-  // logo would use once re-enabled. What must not happen is publishing it.
   assert.equal(status.agent, 'opencode2')
   assert.equal(status.publishedImage, status.largeImage, 'pinned logo must stay pinned')
   assert.ok(!status.publishedImage.includes('opencode'))

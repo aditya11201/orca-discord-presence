@@ -5,19 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title data-i18n="doc.title">How Does Discord Know What Our AI Agents Are Doing in Orca? — M3 Expressive Explainer</title>
 
-  <!-- Google Fonts: Plus Jakarta Sans, Roboto Flex, JetBrains Mono & Material Symbols Rounded -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Roboto+Flex:opsz,wght@8..144,500;8..144,600;8..144,700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,500..700,1,0" rel="stylesheet" />
 
-  <!-- GSAP 3.12.5 CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
   <style>
-    /* =========================================================================
-       1. MATERIAL DESIGN 3 (M3 EXPRESSIVE) DESIGN TOKENS
-       ========================================================================= */
     :root,
     [data-theme="light"] {
       --md-sys-color-surface: #FEF7FF;
@@ -108,9 +103,6 @@
       justify-content: center;
     }
 
-    /* =========================================================================
-       2. VIEWPORT-FIT SHELL (100dvh, ZERO PAGE SCROLL)
-       ========================================================================= */
     .app-viewport {
       width: 100vw;
       height: 100vh;
@@ -178,9 +170,6 @@
       white-space: nowrap;
     }
 
-    /* =========================================================================
-       3. 16:9 STAGE FRAME + PEDAGOGICAL TOP HUD & SUBTITLE DOCK
-       ========================================================================= */
     .stage-frame {
       width: min(100%, calc((100dvh - 136px) * (16 / 9)));
       aspect-ratio: 16 / 9;
@@ -216,7 +205,6 @@
       transition: fill 0.22s ease, stroke 0.22s ease;
     }
 
-    /* Pedagogical HUD Atas Kanvas */
     .stage-top-hud {
       position: absolute;
       top: clamp(8px, 1.5%, 16px);
@@ -252,7 +240,6 @@
       background: var(--md-sys-color-primary);
     }
 
-    /* M3 Top Context Pill: [ Masalah ] -> [ Mekanisme Kode ] -> [ Hasil ] */
     .m3-context-pill {
       pointer-events: auto;
       display: inline-flex;
@@ -343,7 +330,6 @@
       }
     }
 
-    /* Subtitle Bahasa Indonesia Mengambang */
     .subtitle-dock {
       position: absolute;
       bottom: clamp(8px, 1.9%, 18px);
@@ -371,9 +357,6 @@
       text-align: center;
     }
 
-    /* =========================================================================
-       4. M3 FLOATING TOOLBAR & CONNECTED BUTTON GROUP
-       ========================================================================= */
     .floating-toolbar-wrap {
       width: min(100%, calc((100dvh - 132px) * (16 / 9)));
       flex-shrink: 0;
@@ -603,9 +586,6 @@
       stroke-width: 3px !important;
     }
 
-    /* =========================================================================
-       5. M3 MODAL SIDE SHEET
-       ========================================================================= */
     .sheet-scrim {
       position: fixed;
       inset: 0;
@@ -708,9 +688,6 @@
 <body>
 
   <div class="app-viewport">
-    <!-- =======================================================================
-         1. COMPACT M3 TOP APP BAR
-         ======================================================================= -->
     <header class="top-bar">
       <div class="brand-cluster">
         <span class="m3-badge-expressive">
@@ -725,19 +702,14 @@
       </div>
     </header>
 
-    <!-- =======================================================================
-         2. 16:9 STAGE FRAME (VIEWBOX 1600 x 900)
-         ======================================================================= -->
     <main class="stage-frame" id="stage-frame">
 
-      <!-- TOP PEDAGOGICAL HUD: Sub-Scene Chip + M3 Context Pill + Quick Start -->
       <div class="stage-top-hud">
         <div class="assist-chip" id="hud-chapter-chip">
           <span class="dot-indicator"></span>
           <span id="hud-chapter-text">Chapter 1A • Plain Signal</span>
         </div>
 
-        <!-- M3 Top Context Pill: [ Masalah ] -> [ Mekanisme Kode ] -> [ Hasil ] -->
         <div class="m3-context-pill" id="hud-context-pill" aria-label="Problem, mechanism, result chain" data-i18n-aria="ctx.aria">
           <span class="ctx-badge ctx-problem" id="ctx-prob">⚠️ Event without agent name</span>
           <span class="ctx-arrow">→</span>
@@ -752,15 +724,12 @@
         </button>
       </div>
 
-      <!-- MASTER SVG CANVAS (VIEWBOX 1600 x 900) -->
       <svg id="m3-canvas" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <!-- Clip untuk Pipa Tengah di Sub-Adegan 4B -->
           <clipPath id="ipcTrainPipeClip">
             <rect x="336" y="362" width="908" height="196" rx="34" />
           </clipPath>
 
-          <!-- Clip untuk Area Sensor Minimal di Sub-Adegan 4A -->
           <clipPath id="s4aProjClip">
             <rect x="698" y="256" width="300" height="40" rx="10" />
           </clipPath>
@@ -768,7 +737,6 @@
             <rect x="698" y="336" width="300" height="40" rx="10" />
           </clipPath>
 
-          <!-- Artwork Reusable: OMP (Oh My Pi) Tonal Rounded Box rx=20 -->
           <g id="artOmp">
             <rect x="-44" y="-44" width="88" height="88" rx="20"
               style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -778,7 +746,6 @@
             <circle cx="22" cy="18" r="7" style="fill: var(--md-sys-color-secondary);" />
           </g>
 
-          <!-- Ikon Smart Toy Vektor Bersih -->
           <g id="iconSmartToy">
             <line x1="0" y1="-34" x2="0" y2="-22" style="stroke: currentColor; stroke-width: 5; stroke-linecap: round;" />
             <circle cx="0" cy="-38" r="6" style="fill: currentColor;" />
@@ -790,17 +757,12 @@
           </g>
         </defs>
 
-        <!-- Latar Tonal Lembut M3 -->
         <g opacity="0.45" pointer-events="none">
           <circle cx="1490" cy="120" r="185" style="fill: var(--md-sys-color-surface-container);" />
           <circle cx="110" cy="805" r="205" style="fill: var(--md-sys-color-surface-container);" />
         </g>
 
-        <!-- ===================================================================
-             BABAK 1 (0:00 - 0:15): HOOK TEKA-TEKI (FOKUS KIRI -> FOKUS KANAN + 3 CALLOUT)
-             =================================================================== -->
         <g id="scene-1">
-          <!-- JALUR REL EKSPLISIT DI TENGAH (x=590 ke x=1010 pada y=435) -->
           <g id="s1-rail-system">
             <rect x="586" y="427" width="428" height="16" rx="8"
               style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
@@ -808,18 +770,15 @@
               style="stroke: var(--md-sys-color-outline); stroke-width: 3; stroke-dasharray: 8 8;" />
           </g>
 
-          <!-- KARTU KIRI: ORCA HOST (x: 70..590, y: 155..715) -->
           <g id="s1-left-card" transform="translate(70, 155)">
             <rect x="0" y="0" width="520" height="560" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-            <!-- Header -->
             <rect x="28" y="28" width="50" height="50" rx="16" style="fill: var(--md-sys-color-primary-container);" />
             <text x="53" y="61" text-anchor="middle" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">⌘</text>
             <text x="94" y="49" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Orca Host</text>
             <text x="94" y="72" class="svg-mono" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">event: agent.status.changed</text>
 
-            <!-- 4 Filter Chips -->
             <g class="s1-chip" transform="translate(28, 104)">
               <rect x="0" y="0" width="224" height="56" rx="28"
                 style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
@@ -845,7 +804,6 @@
               <text x="50" y="34" class="svg-mono" font-size="17.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">done</text>
             </g>
 
-            <!-- Wavy Linear Progress Indicator Aktif pada "working" -->
             <g id="s1-working-wave-box" transform="translate(28, 256)">
               <rect x="0" y="0" width="464" height="92" rx="20"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
@@ -854,7 +812,6 @@
                 fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 4; stroke-linecap: round;" />
             </g>
 
-            <!-- Isi Payload Mentah -->
             <g transform="translate(28, 372)">
               <rect x="0" y="0" width="464" height="158" rx="20"
                 style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -865,8 +822,6 @@
             </g>
           </g>
 
-          <!-- KAPSUL ABU-ABU paneKey: "tab-1" DI ATAS JALUR REL (y=435, lebar=130 -> tepi kanan x+65) -->
-          <!-- Berangkat dari x=590, berhenti persis di x=676 menyentuh tepi kiri lencana ? (800 - 58 = 742; 676 + 65 = 741) -->
           <g id="s1-panekey-pill" transform="translate(590, 435)" opacity="0">
             <rect x="-65" y="-22" width="130" height="44" rx="22"
               style="fill: var(--md-sys-color-surface-variant); stroke: var(--md-sys-color-outline); stroke-width: 2;" />
@@ -874,7 +829,6 @@
               style="fill: var(--md-sys-color-on-surface);">paneKey:"tab-1"</text>
           </g>
 
-          <!-- LENCANA 8-LEAF SCALLOP TANDA TANYA DI TENGAH (cx=800, cy=435, r~58) -->
           <g id="s1-mystery-badge" transform="translate(800, 435)">
             <path class="scallop-shape"
               style="fill: var(--md-sys-color-tertiary-container); stroke: var(--md-sys-color-tertiary); stroke-width: 2.5;" />
@@ -886,12 +840,10 @@
             <text data-i18n="s1.mystery" x="0" y="5" text-anchor="middle" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Identity Mystery</text>
           </g>
 
-          <!-- KARTU KANAN: DISCORD RICH PRESENCE + 3 SEQUENTIAL CALLOUTS (x: 1010..1530, y: 155..715) -->
           <g id="s1-right-card" transform="translate(1010, 155)">
             <rect x="0" y="0" width="520" height="560" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-            <!-- Header -->
             <rect x="28" y="28" width="202" height="36" rx="18" style="fill: var(--md-sys-color-primary);" />
             <text x="129" y="51" text-anchor="middle" font-size="13" font-weight="800" style="fill: var(--md-sys-color-on-primary);">DISCORD RICH PRESENCE</text>
             <g transform="translate(464, 46)">
@@ -899,19 +851,16 @@
               <circle cx="0" cy="0" r="6" style="fill: var(--md-sys-color-primary);" />
             </g>
 
-            <!-- Inner Card Discord -->
             <g transform="translate(28, 88)">
               <rect x="0" y="0" width="464" height="232" rx="24"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-              <!-- Artwork OMP + Highlight Ring Callout 1 -->
               <g transform="translate(74, 116) scale(1.15)">
                 <use href="#artOmp" />
               </g>
               <rect id="s1-hl-1" x="16" y="58" width="116" height="116" rx="24" fill="none" opacity="0"
                 style="stroke: var(--md-sys-color-primary); stroke-width: 4;" />
 
-              <!-- Teks Details & State + Highlight Ring Callout 2 -->
               <text x="150" y="62" font-size="12.5" font-weight="800" letter-spacing="0.05em" style="fill: var(--md-sys-color-primary);">PLAYING ORCA</text>
               <text x="150" y="98" font-size="23" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Oh My Pi (OMP)</text>
 
@@ -925,14 +874,12 @@
               <text x="188" y="185" class="svg-mono" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-secondary-container);">00:15 elapsed</text>
             </g>
 
-            <!-- Kotak Keamanan Privasi Bawah + Highlight Ring Callout 3 -->
             <g transform="translate(28, 342)">
               <rect x="0" y="0" width="464" height="186" rx="22"
                 style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
               <rect id="s1-hl-3" x="-3" y="-3" width="470" height="192" rx="24" fill="none" opacity="0"
                 style="stroke: var(--md-sys-color-primary); stroke-width: 4;" />
 
-              <!-- 3 Sequential Numbered Callout Pills -->
               <g id="s1-callout-1" transform="translate(18, 20)" opacity="0">
                 <rect x="0" y="0" width="428" height="42" rx="21" style="fill: var(--md-sys-color-surface);" />
                 <circle cx="24" cy="21" r="14" style="fill: var(--md-sys-color-primary);" />
@@ -957,14 +904,9 @@
           </g>
         </g>
 
-        <!-- ===================================================================
-             BABAK 2 (0:15 - 0:27): DUA SUB-ADEGAN BERSIH (2A RATE LIMIT & 2B IDLE 5M)
-             =================================================================== -->
         <g id="scene-2" opacity="0" visibility="hidden">
 
-          <!-- SUB-ADEGAN 2A (0:15 - 0:21): BAR KUOTA 0/5 -> 5/5 & TUMBUKAN PRESISI PERISAI -->
           <g id="s2-sub-a">
-            <!-- Panel Emitter Armada di Kiri (x: 80..440) -->
             <g transform="translate(80, 195)">
               <rect x="0" y="0" width="360" height="510" rx="28"
                 style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -986,28 +928,23 @@
               <text data-i18n="s2.noThrottle3" x="46" y="436" font-size="13.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">stale data from the very first event.</text>
             </g>
 
-            <!-- JALUR REL JELAS (x=440 ke x=1015 pada y=455) -->
             <rect x="440" y="445" width="575" height="20" rx="10"
               style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
             <line x1="450" y1="455" x2="1008" y2="455"
               style="stroke: var(--md-sys-color-outline); stroke-width: 3; stroke-dasharray: 10 8;" />
-            <!-- Garis Batas Tumbukan Tepi Luar Perisai (x=1015) -->
             <line x1="1015" y1="315" x2="1015" y2="595"
               style="stroke: var(--md-sys-color-error); stroke-width: 2; stroke-dasharray: 5 5;" opacity="0.55" />
 
-            <!-- BAR KUOTA DISCORD DI ATAS PERISAI (cx=1210) -->
             <g id="s2-quota-panel" transform="translate(960, 138)">
               <rect id="s2-quota-card-bg" x="0" y="0" width="500" height="104" rx="24"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 2;" />
               <text data-i18n="quota.title" x="26" y="36" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-surface);">DISCORD IPC QUOTA (15 SECONDS)</text>
               <text id="s2-quota-label" x="474" y="36" text-anchor="end" class="svg-mono" font-size="15" font-weight="800"
                 style="fill: var(--md-sys-color-primary);">0/5 calls</text>
-              <!-- 5 Slot Segmen Bar Kuota -->
               <rect x="26" y="54" width="448" height="26" rx="13" style="fill: var(--md-sys-color-surface-variant);" />
               <rect id="s2-quota-fill" x="26" y="54" width="0" height="26" rx="13" style="fill: var(--md-sys-color-primary);" />
             </g>
 
-            <!-- PERISAI ROUNDED OCTAGON (cx=1210, cy=455, radius=195 -> tepi kiri tepat di x=1015!) -->
             <g id="s2-octagon-shield" transform="translate(1210, 455)">
               <path id="s2-shield-path" class="octagon-shape"
                 style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-primary); stroke-width: 3.5;" />
@@ -1022,7 +959,6 @@
                 style="fill: var(--md-sys-color-on-surface-variant);">Excess packets are rejected instantly</text>
             </g>
 
-            <!-- Chip Pop-Up Penolakan Tepat di Titik Tumbukan -->
             <g id="s2-reject-badge" transform="translate(885, 365)" opacity="0">
               <rect x="-118" y="-22" width="236" height="44" rx="22"
                 style="fill: var(--md-sys-color-error); stroke: var(--md-sys-color-surface); stroke-width: 2;" />
@@ -1030,15 +966,12 @@
                 style="fill: var(--md-sys-color-on-error);">🛑 Rejected: Rate Limit!</text>
             </g>
 
-            <!-- 10 Kapsul Event (Lebar=170 -> half-width=85; saat pusat di x=930, tepi kanan = 930+85 = 1015 tepat di tepi perisai!) -->
             <g id="s2-capsules-layer">
-              <!-- #1..#5 diterima -->
               <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #1</text></g>
               <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #2</text></g>
               <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #3</text></g>
               <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #4</text></g>
               <g class="s2-cap-ok" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-primary-container);">SET_ACTIVITY #5</text></g>
-              <!-- #6..#10 ditolak dan mental di x=930 -->
               <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #6</text></g>
               <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #7</text></g>
               <g class="s2-cap-err" opacity="0"><rect x="-85" y="-20" width="170" height="40" rx="20" style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;"/><text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-error-container);">SET_ACTIVITY #8</text></g>
@@ -1047,58 +980,46 @@
             </g>
           </g>
 
-          <!-- SUB-ADEGAN 2B (0:21 - 0:27): JAM IDLE 5 MENIT (KOORDINAT GLOBAL MURNI cx=460, cy=440) -->
-          <!-- PENTING: TIDAK ADA translate() PADA GRUP INDUK JAM AGAR svgOrigin: "460 440" 100% AKURAT -->
           <g id="s2-sub-b" opacity="0" visibility="hidden">
             <rect x="150" y="150" width="1300" height="575" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-            <!-- Judul Kartu Jam di Kiri -->
             <text data-i18n="s2b.title" x="460" y="235" text-anchor="middle" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Orca Worker Quiet Limit</text>
             <text data-i18n="s2b.sub" x="460" y="264" text-anchor="middle" font-size="14" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">No agent signal for a full 5 minutes</text>
 
-            <!-- LINGKARAN JAM GLOBAL MURNI BERPUSAT DI (460, 440) -->
             <circle cx="460" cy="440" r="140"
               style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 2.5;" />
 
-            <!-- 12 Garis Tick Jam di Sekeliling (460, 440) (Diisi otomatis via JS saat init) -->
             <g id="s2-clock-ticks" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-linecap: round;"></g>
 
-            <!-- Cincin Progres Melingkar r=120 (Keliling = 2 * PI * 120 ≈ 754) -->
             <circle cx="460" cy="440" r="120" fill="none"
               style="stroke: var(--md-sys-color-surface-variant); stroke-width: 10;" />
             <circle id="s2-idle-ring" cx="460" cy="440" r="120" fill="none"
               stroke-dasharray="754" stroke-dashoffset="754" transform="rotate(-90 460 440)"
               style="stroke: var(--md-sys-color-primary); stroke-width: 10; stroke-linecap: round;" />
 
-            <!-- JARUM PENDEK & JARUM PANJANG DENGAN PANGKAL PERSIS DI (460, 440) -->
             <line id="s2-hour-hand" x1="460" y1="440" x2="460" y2="368"
               style="stroke: var(--md-sys-color-secondary); stroke-width: 7; stroke-linecap: round;" />
             <line id="s2-min-hand" x1="460" y1="440" x2="460" y2="338"
               style="stroke: var(--md-sys-color-primary); stroke-width: 5.5; stroke-linecap: round;" />
-            <!-- Paku Poros Tengah (460, 440) -->
             <circle cx="460" cy="440" r="10" style="fill: var(--md-sys-color-primary);" />
             <circle cx="460" cy="440" r="4" style="fill: var(--md-sys-color-on-primary);" />
 
-            <!-- Angka Digital 00:00 -> 05:00 -->
             <rect x="362" y="604" width="196" height="44" rx="22"
               style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
             <text id="s2-digital-clock" x="460" y="632" text-anchor="middle" class="svg-mono" font-size="18" font-weight="800"
               style="fill: var(--md-sys-color-on-secondary-container);">00:00 Idle</text>
 
-            <!-- MONITOR DETAK JANTUNG DI TENGAH (x: 640..900, y: 440) -->
             <rect x="632" y="378" width="276" height="124" rx="22"
               style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
             <text data-i18n="s2b.process" x="770" y="406" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800"
               style="fill: var(--md-sys-color-on-surface-variant);">WORKER PROCESS</text>
-            <!-- Gelombang Aktif vs Garis Lurus Flatline -->
             <path id="s2-heartbeat-alive"
               d="M 652,452 L 702,452 L 718,420 L 736,482 L 756,412 L 774,474 L 790,452 L 822,452 L 836,428 L 852,470 L 866,452 L 888,452"
               fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;" />
             <line id="s2-heartbeat-flat" x1="652" y1="452" x2="888" y2="452" opacity="0"
               style="stroke: var(--md-sys-color-outline); stroke-width: 4; stroke-linecap: round;" />
 
-            <!-- AVATAR WORKER 4-SIDED COOKIE DI KANAN (cx=1140, cy=420) -->
             <g id="s2-worker-avatar" transform="translate(1140, 420)">
               <path id="s2-cookie-active" class="cookie-shape"
                 style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
@@ -1109,7 +1030,6 @@
               </g>
             </g>
 
-            <!-- Lencana Hasil Reap di Bawah Avatar (cx=1140, cy=615) -->
             <g id="s2-reap-chip" transform="translate(1140, 615)" opacity="0">
               <rect x="-228" y="-26" width="456" height="52" rx="26"
                 style="fill: var(--md-sys-color-tertiary-container); stroke: var(--md-sys-color-tertiary); stroke-width: 1.5;" />
@@ -1119,12 +1039,8 @@
           </g>
         </g>
 
-        <!-- ===================================================================
-             BABAK 3 (0:27 - 0:42): SISTEM SPOTLIGHT 3 KARTU BENTO M3
-             =================================================================== -->
         <g id="scene-3" opacity="0" visibility="hidden">
 
-          <!-- KARTU 1 (0:27 - 0:32): GERBANG #pendingEvents & BAR storage.get() -->
           <g id="s3-card-1" transform="translate(64, 142)">
             <rect x="0" y="0" width="472" height="572" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -1132,7 +1048,6 @@
             <text data-i18n="s3.sol1" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-primary);">SOLUTION 01 • WHEN THE WORKER WAKES</text>
             <text data-i18n="s3.gateTitle" x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">Gate #pendingEvents</text>
 
-            <!-- Bar Progres storage.get() 0% -> 100% -->
             <g transform="translate(24, 134)">
               <rect x="0" y="0" width="424" height="98" rx="20"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1;" />
@@ -1142,24 +1057,20 @@
               <rect id="s3-storage-bar" x="20" y="52" width="0" height="22" rx="11" style="fill: var(--md-sys-color-primary);" />
             </g>
 
-            <!-- Arena Rel + Gerbang Vertikal + Kotak #state -->
             <g transform="translate(24, 252)">
               <rect x="0" y="0" width="424" height="196" rx="20"
                 style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
               <text id="s3-gate-status" x="20" y="30" class="svg-mono" font-size="12.5" font-weight="800"
                 style="fill: var(--md-sys-color-error);">🔒 GATE CLOSED (Waiting for Storage)</text>
 
-              <!-- Jalur Rel Horizontal (y=115) -->
               <rect x="18" y="107" width="276" height="16" rx="8" style="fill: var(--md-sys-color-surface-container-high);" />
               <line x1="24" y1="115" x2="290" y2="115" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-dasharray: 6 6;" />
 
-              <!-- Kotak Tujuan #state di Kanan (x: 294..406) -->
               <rect id="s3-state-box" x="294" y="64" width="112" height="102" rx="18"
                 style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
               <text x="350" y="108" text-anchor="middle" class="svg-mono" font-size="15" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">#state</text>
               <text id="s3-state-count" x="350" y="132" text-anchor="middle" font-size="12" font-weight="700" style="fill: var(--md-sys-color-primary);">Ready</text>
 
-              <!-- 3 Kapsul Antrean (ev1, ev2, ev3) -->
               <g id="s3-ev1" transform="translate(210, 115)" opacity="0">
                 <rect x="-28" y="-16" width="56" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
                 <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ev1</text>
@@ -1173,19 +1084,16 @@
                 <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">ev3</text>
               </g>
 
-              <!-- Palang Gerbang Vertikal di x=254 (Naik ke atas saat 100%) -->
               <g id="s3-gate-bar" transform="translate(254, 56)">
                 <rect x="-7" y="0" width="14" height="114" rx="7" style="fill: var(--md-sys-color-error);" />
               </g>
             </g>
 
-            <!-- Catatan Pedagogis -->
             <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
             <text data-i18n="s3.sol1a" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">No Loss &amp; No Overwrite:</text>
             <text data-i18n="s3.sol1b" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">New events enter in order right after rehydration.</text>
           </g>
 
-          <!-- KARTU 2 (0:32 - 0:37): PIPA CABANG-Y (Y-SPLITTER) last-status.db -->
           <g id="s3-card-2" transform="translate(564, 142)">
             <rect x="0" y="0" width="472" height="572" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -1193,37 +1101,28 @@
             <text data-i18n="s3.sol2" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-secondary);">SOLUTION 02 • IDENTITY DETECTIVE</text>
             <text x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">Y-Splitter last-status.db</text>
 
-            <!-- Arena Pipa Cabang-Y -->
             <g transform="translate(24, 134)">
               <rect x="0" y="0" width="424" height="314" rx="20"
                 style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-              <!-- Gambar Pipa Y-Splitter Jelas -->
-              <!-- Batang Kiri Masuk: (24, 155) -> (165, 155) -->
               <path d="M 24,155 L 165,155" fill="none" style="stroke: var(--md-sys-color-surface-container-high); stroke-width: 24; stroke-linecap: round;" />
-              <!-- Cabang Atas Aman: (165, 155) -> (250, 78) -> (385, 78) -->
               <path d="M 165,155 L 250,78 L 385,78" fill="none" style="stroke: var(--md-sys-color-primary-container); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round;" />
-              <!-- Cabang Bawah Buang: (165, 155) -> (250, 242) -> (345, 242) -->
               <path d="M 165,155 L 250,242 L 345,242" fill="none" style="stroke: var(--md-sys-color-error-container); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round;" />
 
-              <!-- Garis Rel Putus-Putus di Dalam Pipa Y -->
               <path d="M 30,155 L 165,155 L 250,78 L 375,78" fill="none" style="stroke: var(--md-sys-color-primary); stroke-width: 2.5; stroke-dasharray: 6 6;" />
               <path d="M 165,155 L 250,242 L 340,242" fill="none" style="stroke: var(--md-sys-color-error); stroke-width: 2.5; stroke-dasharray: 6 6;" />
 
-              <!-- Kapsul Masuk paneKey di Kiri -->
               <g id="s3-y-input" transform="translate(68, 155)" opacity="0">
                 <rect x="-46" y="-17" width="92" height="34" rx="17" style="fill: var(--md-sys-color-surface-variant); stroke: var(--md-sys-color-outline); stroke-width: 1.5;" />
                 <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-surface);">paneKey</text>
               </g>
 
-              <!-- Node Kaca Pembesar Scanner di Titik Cabang (165, 155) -->
               <g id="s3-scanner-node" transform="translate(165, 155)">
                 <circle cx="0" cy="0" r="32" style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
                 <circle cx="-3" cy="-3" r="11" fill="none" style="stroke: var(--md-sys-color-on-secondary-container); stroke-width: 3;" />
                 <line x1="5" y1="5" x2="14" y2="14" style="stroke: var(--md-sys-color-on-secondary-container); stroke-width: 3.5; stroke-linecap: round;" />
               </g>
 
-              <!-- Output Cabang Atas: 8-Leaf Scallop OMP + Checking status -->
               <g id="s3-y-out-safe" transform="translate(318, 78)" opacity="0">
                 <g transform="translate(-52, 0) scale(0.56)">
                   <path class="scallop-shape spin-slow" style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
@@ -1233,13 +1132,11 @@
                 <text x="42" y="5" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-primary);">Checking...</text>
               </g>
 
-              <!-- Chip Merah prompt Jatuh ke Cabang Bawah -->
               <g id="s3-y-prompt" transform="translate(165, 155)" opacity="0">
                 <rect x="-44" y="-16" width="88" height="32" rx="16" style="fill: var(--md-sys-color-error);" />
                 <text x="0" y="5" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-error);">prompt</text>
               </g>
 
-              <!-- Kotak Tong Sampah di Ujung Cabang Bawah (358, 242) -->
               <g transform="translate(362, 242)">
                 <rect x="-44" y="-28" width="88" height="56" rx="16"
                   style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 2;" />
@@ -1247,13 +1144,11 @@
               </g>
             </g>
 
-            <!-- Catatan Pedagogis -->
             <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
             <text data-i18n="s3.sol2a" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">SQLite Read-Only + .jsonl Tail 128 KiB:</text>
             <text data-i18n="s3.sol2b" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Take the agent ID &amp; tool, drop the secret prompt text.</text>
           </g>
 
-          <!-- KARTU 3 (0:37 - 0:42): KATUP LAJU 2 GERBANG SERI -->
           <g id="s3-card-3" transform="translate(1064, 142)">
             <rect x="0" y="0" width="472" height="572" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -1261,17 +1156,14 @@
             <text data-i18n="s3.sol3" x="42" y="54" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-tertiary);">SOLUTION 03 • DOUBLE BRAKE</text>
             <text data-i18n="s3.sol3t" x="42" y="86" class="svg-mono" font-size="21" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">2 Serial Rate-Limit Gates</text>
 
-            <!-- Arena 2 Gerbang Seri -->
             <g transform="translate(24, 134)">
               <rect x="0" y="0" width="424" height="314" rx="20"
                 style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-              <!-- Jalur Rel Utama Horizontal (y=128) + Jalur Buang Kembar ke Bawah di Gerbang B (x=276) -->
               <rect x="16" y="120" width="392" height="16" rx="8" style="fill: var(--md-sys-color-surface-container-high);" />
               <line x1="22" y1="128" x2="398" y2="128" style="stroke: var(--md-sys-color-outline); stroke-width: 2.5; stroke-dasharray: 6 6;" />
               <line x1="276" y1="128" x2="276" y2="245" style="stroke: var(--md-sys-color-error); stroke-width: 2.5; stroke-dasharray: 5 5;" />
 
-              <!-- GERBANG A (x=140, y=128): Debounce 1.5s & Jarak 4.0s -->
               <g transform="translate(140, 52)">
                 <rect x="-62" y="-26" width="124" height="44" rx="14"
                   style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 1.5;" />
@@ -1281,7 +1173,6 @@
               <circle cx="140" cy="128" r="24" style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
               <text x="140" y="133" text-anchor="middle" class="svg-mono" font-size="11" font-weight="800" style="fill: var(--md-sys-color-primary);">⏱️</text>
 
-              <!-- GERBANG B (x=276, y=128): Cek #lastPayload -->
               <g transform="translate(276, 52)">
                 <rect x="-62" y="-26" width="124" height="44" rx="14"
                   style="fill: var(--md-sys-color-secondary-container); stroke: var(--md-sys-color-secondary); stroke-width: 1.5;" />
@@ -1292,50 +1183,39 @@
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-secondary); stroke-width: 3;" />
               <text x="276" y="133" text-anchor="middle" font-size="14" font-weight="800" style="fill: var(--md-sys-color-on-surface);">🪞</text>
 
-              <!-- Kotak Buang Kembar di Bawah Gerbang B (276, 266) -->
               <rect x="192" y="242" width="168" height="46" rx="16"
                 style="fill: var(--md-sys-color-error-container); stroke: var(--md-sys-color-error); stroke-width: 1.5;" />
               <text data-i18n="s3.dup" x="276" y="270" text-anchor="middle" font-size="12.5" font-weight="800" style="fill: var(--md-sys-color-on-error-container);">Duplicate → Cancel 🛑</text>
 
-              <!-- Badge Lolos IPC di Kanan Atas Ujung Rel -->
               <g id="s3-ipc-ok-badge" transform="translate(362, 188)" opacity="0">
                 <rect x="-52" y="-18" width="104" height="36" rx="18" style="fill: var(--md-sys-color-primary);" />
                 <text data-i18n="s3.send" x="0" y="5" text-anchor="middle" font-size="12" font-weight="800" style="fill: var(--md-sys-color-on-primary);">Send IPC ✅</text>
               </g>
 
-              <!-- 3 Kapsul Cepat Masuk Gerbang A -->
               <circle id="s3-b1" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
               <circle id="s3-b2" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
               <circle id="s3-b3" cx="42" cy="128" r="13" opacity="0" style="fill: var(--md-sys-color-tertiary);" />
 
-              <!-- Paket Gabungan 1 (Kembar -> Dibelokkan ke Bawah) -->
               <g id="s3-pkt-dup" transform="translate(140, 128)" opacity="0">
                 <rect x="-26" y="-15" width="52" height="30" rx="15" style="fill: var(--md-sys-color-error);" />
                 <text data-i18n="s3.same" x="0" y="4" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-error);">same</text>
               </g>
 
-              <!-- Paket Gabungan 2 (Berbeda -> Lolos ke IPC!) -->
               <g id="s3-pkt-new" transform="translate(140, 128)" opacity="0">
                 <rect x="-26" y="-15" width="52" height="30" rx="15" style="fill: var(--md-sys-color-primary);" />
                 <text data-i18n="s3.new" x="0" y="4" text-anchor="middle" class="svg-mono" font-size="11" font-weight="700" style="fill: var(--md-sys-color-on-primary);">new</text>
               </g>
             </g>
 
-            <!-- Catatan Pedagogis -->
             <rect x="24" y="466" width="424" height="82" rx="18" style="fill: var(--md-sys-color-surface-container-high);" />
             <text data-i18n="s3.saveT" x="42" y="498" font-size="13.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">Save Discord Quota:</text>
             <text data-i18n="s3.saveB" x="42" y="522" font-size="13" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">Merge 3 signals into 1, and hold duplicate payloads.</text>
           </g>
         </g>
 
-        <!-- ===================================================================
-             BABAK 4 (0:42 - 1:03): SUB-ADEGAN 4A (3 KARTU PRIVASI) & 4B (ZOOM PIPA IPC)
-             =================================================================== -->
         <g id="scene-4" opacity="0" visibility="hidden">
 
-          <!-- SUB-ADEGAN 4A (0:42 - 0:53): 3 KARTU PRIVASI PROPORSIONAL (height=540) -->
           <g id="s4-sub-a">
-            <!-- KARTU KIRI: FULL -->
             <g id="s4-card-full" class="svg-interactive" data-priv-card="full" transform="translate(68, 152)">
               <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
                 style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -1358,7 +1238,6 @@
               <text data-i18n="s4.fullInspect" x="235" y="508" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-primary);">Click to inspect Full JSON ↗</text>
             </g>
 
-            <!-- KARTU TENGAH: MINIMAL (DEFAULT AMAN + PITA SENSOR LIVE) -->
             <g id="s4-card-minimal" class="svg-interactive" data-priv-card="minimal" transform="translate(565, 152)">
               <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
                 style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2.5;" />
@@ -1370,10 +1249,8 @@
                 style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
               <g transform="translate(78, 178) scale(0.92)"><use href="#artOmp" /></g>
 
-              <!-- Baris 1: "Oh My Pi (OMP)" + "- my-app" yang akan disapu pita sensor -->
               <text x="142" y="132" font-size="18.5" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Oh My Pi (OMP)</text>
 
-              <!-- Baris 2: "Vibing · 1/1 working" -->
               <text x="142" y="172" font-size="15.5" font-weight="700" style="fill: var(--md-sys-color-on-surface-variant);">Vibing · 1/1 working</text>
 
               <rect x="142" y="254" width="154" height="32" rx="16" style="fill: var(--md-sys-color-secondary-container);" />
@@ -1385,8 +1262,6 @@
               <text data-i18n="s4.minInspect" x="235" y="508" text-anchor="middle" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">Click to inspect Minimal JSON ↗</text>
             </g>
 
-            <!-- ELEMEN ANIMASI SENSOR DI KOORDINAT GLOBAL UNTUK KARTU MINIMAL -->
-            <!-- Target 1: Nama Proyek "- my-app" -> "🔒 Proyek Disensor" (y=292..326) -->
             <g id="s4a-raw-proj" pointer-events="none">
               <text x="862" y="284" font-size="18" font-weight="800" style="fill: var(--md-sys-color-error);">- my-app</text>
             </g>
@@ -1398,7 +1273,6 @@
               <rect id="s4a-sweep-1" x="560" y="260" width="130" height="36" rx="10" style="fill: var(--md-sys-color-primary);" />
             </g>
 
-            <!-- Target 2: Progres Tool "Checking status" -> "🔒 Tool Disensor" (y=346..380) -->
             <g id="s4a-raw-prog" pointer-events="none">
               <text x="707" y="362" class="svg-mono" font-size="14.5" font-weight="700" style="fill: var(--md-sys-color-error);">· Checking status</text>
             </g>
@@ -1410,7 +1284,6 @@
               <rect id="s4a-sweep-2" x="560" y="340" width="130" height="36" rx="10" style="fill: var(--md-sys-color-primary);" />
             </g>
 
-            <!-- KARTU KANAN: OFF -->
             <g id="s4-card-off" class="svg-interactive" data-priv-card="off" transform="translate(1062, 152)">
               <rect class="hover-ring" x="0" y="0" width="470" height="540" rx="28"
                 style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
@@ -1432,24 +1305,20 @@
             </g>
           </g>
 
-          <!-- SUB-ADEGAN 4B (0:53 - 1:03): DIAGRAM PENUH PIPA LOKAL discord-ipc-0 -->
           <g id="s4-sub-b" opacity="0" visibility="hidden">
             <rect x="64" y="138" width="1472" height="585" rx="28"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
 
-            <!-- Judul Diagram IPC -->
             <rect x="96" y="168" width="232" height="36" rx="18" style="fill: var(--md-sys-color-primary-container);" />
             <text x="212" y="191" text-anchor="middle" class="svg-mono" font-size="13.5" font-weight="800" style="fill: var(--md-sys-color-on-primary-container);">LOCAL BINARY SOCKET</text>
             <text data-i18n="s4b.title" x="348" y="192" font-size="22" font-weight="800" style="fill: var(--md-sys-color-on-surface);">Local discord-ipc-0 Pipe (No HTTP Internet)</text>
 
-            <!-- KIRI: MESIN PENGEMAS encodeFrame() (x: 96..336) -->
             <g transform="translate(96, 238)">
               <rect x="0" y="0" width="240" height="446" rx="24"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
               <text data-i18n="s4b.packer" x="120" y="42" text-anchor="middle" font-size="15" font-weight="800" style="fill: var(--md-sys-color-primary);">1. PACKER ENGINE</text>
               <text x="120" y="66" text-anchor="middle" class="svg-mono" font-size="13" font-weight="700" style="fill: var(--md-sys-color-on-surface);">encodeFrame(1, json)</text>
 
-              <!-- Kartu JSON Mentah yang Masuk ke Pengemas -->
               <g id="s4b-raw-json" transform="translate(120, 185)">
                 <rect x="-92" y="-56" width="184" height="112" rx="18"
                   style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
@@ -1464,49 +1333,41 @@
               <text x="120" y="394" text-anchor="middle" class="svg-mono" font-size="11.5" font-weight="600" style="fill: var(--md-sys-color-on-surface-variant);">writeInt32LE(142, 4)</text>
             </g>
 
-            <!-- TENGAH: SILINDER PIPA BESAR discord-ipc-0 (x: 336..1244, y: 362..558) -->
             <rect x="336" y="362" width="908" height="196" rx="34"
               style="fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-primary); stroke-width: 2.5;" />
             <text x="790" y="344" text-anchor="middle" class="svg-mono" font-size="14" font-weight="800" style="fill: var(--md-sys-color-primary);">
               \\\\?\\pipe\\discord-ipc-0  •  /run/user/1000/discord-ipc-0  •  $TMPDIR/discord-ipc-0
             </text>
 
-            <!-- Rel & Gelombang di Dalam Pipa -->
             <line x1="356" y1="460" x2="1224" y2="460" style="stroke: var(--md-sys-color-outline-variant); stroke-width: 4; stroke-dasharray: 12 10;" />
             <path data-wavy="true" data-x="360" data-y="524" data-w="860" data-amp="6" data-len="44"
               fill="none" opacity="0.45" style="stroke: var(--md-sys-color-primary); stroke-width: 3.5; stroke-linecap: round;" />
 
-            <!-- GERBONG BINER 3 SEKAT JELAS DI DALAM PIPA -->
             <g clip-path="url(#ipcTrainPipeClip)">
               <g id="s4b-binary-train" transform="translate(-260, 456)">
                 <rect x="0" y="-64" width="586" height="128" rx="28"
                   style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
 
-                <!-- Sekat 1: [ 4B Opcode: 1 ] -->
                 <rect x="12" y="-50" width="166" height="100" rx="20" style="fill: var(--md-sys-color-primary);" />
                 <text x="95" y="-8" text-anchor="middle" class="svg-mono" font-size="15.5" font-weight="800" style="fill: var(--md-sys-color-on-primary);">4B Opcode: 1</text>
                 <text x="95" y="18" text-anchor="middle" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-primary);">FRAME (Int32LE)</text>
 
-                <!-- Sekat 2: [ 4B Length: 142 ] -->
                 <rect x="188" y="-50" width="174" height="100" rx="20" style="fill: var(--md-sys-color-tertiary-container);" />
                 <text x="275" y="-8" text-anchor="middle" class="svg-mono" font-size="15.5" font-weight="800" style="fill: var(--md-sys-color-on-tertiary-container);">4B Length: 142</text>
                 <text data-i18n="s4b.size" x="275" y="18" text-anchor="middle" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-tertiary-container);">JSON Byte Size</text>
 
-                <!-- Sekat 3: [ JSON SET_ACTIVITY ] -->
                 <rect x="372" y="-50" width="202" height="100" rx="20" style="fill: var(--md-sys-color-secondary-container);" />
                 <text x="473" y="-8" text-anchor="middle" class="svg-mono" font-size="15" font-weight="800" style="fill: var(--md-sys-color-on-secondary-container);">JSON SET_ACTIVITY</text>
                 <text data-i18n="s4b.whole" x="473" y="18" text-anchor="middle" class="svg-mono" font-size="12" font-weight="700" style="fill: var(--md-sys-color-on-secondary-container);">142 Bytes, Whole</text>
               </g>
             </g>
 
-            <!-- KANAN: DISCORD DESKTOP & createFrameDecoder() (x: 1244..1504) -->
             <g transform="translate(1244, 238)">
               <rect x="0" y="0" width="260" height="446" rx="24"
                 style="fill: var(--md-sys-color-surface-container-high); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.5;" />
               <text x="130" y="42" text-anchor="middle" font-size="15" font-weight="800" style="fill: var(--md-sys-color-primary);">2. DISCORD DESKTOP</text>
               <text x="130" y="66" text-anchor="middle" class="svg-mono" font-size="12.5" font-weight="700" style="fill: var(--md-sys-color-on-surface);">createFrameDecoder()</text>
 
-              <!-- 3 Indikator Pembacaan Sekat Berurutan -->
               <g id="s4b-step-1" transform="translate(20, 104)" opacity="0.32">
                 <rect x="0" y="0" width="220" height="86" rx="18"
                   style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 2;" />
@@ -1532,15 +1393,10 @@
           </g>
         </g>
 
-        <!-- ===================================================================
-             BABAK 5 (1:03 - 1:15): ORBIT TRIGONOMETRI ELIPS TEGAK LURUS (rx=500, ry=235)
-             =================================================================== -->
         <g id="scene-5" opacity="0" visibility="hidden">
-          <!-- Lintasan Elips Halus Berpusat di (800, 455) -->
           <ellipse cx="800" cy="455" rx="500" ry="235" fill="none"
             style="stroke: var(--md-sys-color-outline-variant); stroke-width: 2; stroke-dasharray: 10 10;" />
 
-          <!-- 6 Garis Konektor Dinamis (x2 & y2 diperbarui setiap frame via Math.cos/sin) -->
           <g id="s5-orbit-lines" style="stroke: var(--md-sys-color-outline); stroke-width: 2.2;">
             <line class="s5-conn-line" x1="800" y1="455" x2="800" y2="220" />
             <line class="s5-conn-line" x1="800" y1="455" x2="1233" y2="337" />
@@ -1550,7 +1406,6 @@
             <line class="s5-conn-line" x1="800" y1="455" x2="367" y2="337" />
           </g>
 
-          <!-- Hub Pusat 4-Sided Cookie di (800, 455) -->
           <g id="s5-hub" transform="translate(800, 455)">
             <path id="s5-hub-cookie" class="cookie-large"
               style="fill: var(--md-sys-color-primary-container); stroke: var(--md-sys-color-primary); stroke-width: 3;" />
@@ -1562,7 +1417,6 @@
             <text data-i18n="s5.hint" x="0" y="54" text-anchor="middle" font-size="11.5" font-weight="800" style="fill: var(--md-sys-color-on-primary);">Click a capsule for code</text>
           </g>
 
-          <!-- 6 KAPSUL MODUL TEGAK LURUS (TIDAK PERNAH DIPUTAR, HANYA TRANSLATE x,y) -->
           <g class="s5-mod-card svg-interactive" data-module="main.mts" data-idx="0">
             <rect class="hover-ring" x="-175" y="-44" width="350" height="88" rx="44"
               style="fill: var(--md-sys-color-surface-container); stroke: var(--md-sys-color-outline-variant); stroke-width: 1.8;" />
@@ -1620,7 +1474,6 @@
 
       </svg>
 
-      <!-- FLOATING INDONESIAN SUBTITLE DOCK -->
       <div class="subtitle-dock">
         <div class="subtitle-pill">
           <span class="material-symbols-rounded" style="font-size:18px; color: var(--md-sys-color-primary);">subtitles</span>
@@ -1630,19 +1483,14 @@
 
     </main>
 
-    <!-- =======================================================================
-         3. M3 FLOATING TOOLBAR AT BOTTOM
-         ======================================================================= -->
     <footer class="floating-toolbar-wrap">
       <div class="m3-floating-toolbar">
 
-        <!-- FAB Pill Play/Pause -->
         <button type="button" class="m3-fab-pill" id="btn-play-pause" aria-label="Play or Pause" data-i18n-aria="btn.playPause">
           <span class="material-symbols-rounded" id="play-icon" style="font-size:20px;">play_arrow</span>
           <span id="play-label">Play</span>
         </button>
 
-        <!-- Shape-Shifting Connected Button Group -->
         <div class="m3-connected-group" role="tablist" aria-label="Choose chapter" data-i18n-aria="chap.group">
           <button data-i18n="chap.1" type="button" class="m3-chap-btn active" data-chap="1" data-seek="0">1. Hook</button>
           <button data-i18n="chap.2" type="button" class="m3-chap-btn" data-chap="2" data-seek="15">2. Idle 5m</button>
@@ -1651,7 +1499,6 @@
           <button data-i18n="chap.5" type="button" class="m3-chap-btn" data-chap="5" data-seek="63">5. Modules</button>
         </div>
 
-        <!-- M3 Track Scrubber with Stop-Dots -->
         <div class="scrubber-cluster">
           <div class="m3-track" id="scrubber-track" role="slider" aria-label="75-second timeline" data-i18n-aria="timeline.label" aria-valuemin="0" aria-valuemax="75" aria-valuenow="0">
             <div class="m3-track-active" id="scrubber-fill"></div>
@@ -1666,7 +1513,6 @@
           <span class="time-label mono" id="time-readout">0:00 / 1:15</span>
         </div>
 
-        <!-- Segmented Privacy Switcher -->
         <div class="m3-segmented" role="group" aria-label="Privacy mode test" data-i18n-aria="privacy.group">
           <button type="button" class="m3-seg-btn" data-priv="full">Full</button>
           <button type="button" class="m3-seg-btn active" data-priv="minimal">
@@ -1675,7 +1521,6 @@
           <button type="button" class="m3-seg-btn" data-priv="off">Off</button>
         </div>
 
-        <!-- Icon Actions -->
         <div class="icon-actions">
           <button type="button" class="m3-icon-btn" id="btn-replay" title="Replay from 0:00" data-i18n-title="replay.title" aria-label="Replay from start" data-i18n-aria="replay.aria">
             <span class="material-symbols-rounded">replay</span>
@@ -1688,7 +1533,6 @@
           </button>
         </div>
 
-        <!-- Language switch: EN (default) | ID -->
         <div class="m3-segmented m3-lang-switch" role="group" aria-label="Language" data-i18n-aria="lang.group">
           <button type="button" class="m3-lang-btn active" data-lang="en" aria-pressed="true">EN</button>
           <button type="button" class="m3-lang-btn" data-lang="id" aria-pressed="false">ID</button>
@@ -1698,9 +1542,6 @@
     </footer>
   </div>
 
-  <!-- =========================================================================
-       4. M3 MODAL SIDE SHEET
-       ========================================================================= -->
   <div class="sheet-scrim" id="sheet-scrim"></div>
   <aside class="m3-side-sheet" id="side-sheet" aria-hidden="true">
     <div class="sheet-header">
@@ -1720,18 +1561,12 @@
     </div>
   </aside>
 
-  <!-- =========================================================================
-       SCRIPT UTAMA: GEOMETRI M3, TRIGONOMETRI ORBIT, AUDIO, & GSAP TIMELINE 75S
-       ========================================================================= -->
   <script>
     (() => {
       'use strict';
 
       const TOTAL_DURATION = 75;
 
-      // =======================================================================
-      // 0. KAMUS BAHASA (EN default, ID opsional) & helper t()
-      // =======================================================================
       const I18N = {
         en: {
           'doc.title': 'How Does Discord Know What Our AI Agents Are Doing in Orca? — M3 Expressive Explainer',
@@ -2177,8 +2012,6 @@
 
       let currentLang = readStoredLang();
 
-      // Ambil teks sesuai bahasa aktif. Jika kunci tidak ditemukan, kembalikan kunci apa adanya
-      // (dipakai untuk judul file, path, dan nilai teknis yang tidak perlu diterjemahkan).
       function t(key, vars) {
         const table = I18N[currentLang] || I18N.en;
         let text = table[key];
@@ -2190,14 +2023,10 @@
         return text;
       }
 
-      // Status dinamis yang dirender ulang saat bahasa diganti
       const dyn = { quota: 0, gate: 'closed', stateKey: 'state.ready' };
       let openDoc = null;
 
 
-      // =======================================================================
-      // 1. GENERATOR BENTUK M3 & TICK JAM PRESISI (460, 440)
-      // =======================================================================
       function buildPolarWavePath(lobes, baseR, amp, steps = 128, rotationOffset = Math.PI / 4) {
         const pts = [];
         for (let i = 0; i < steps; i++) {
@@ -2213,11 +2042,9 @@
       function buildRoundedRegularPolygon(sides, radius, cornerRatio = 0.26) {
         const verts = [];
         for (let i = 0; i < sides; i++) {
-          // Offset 0.5/sides agar sisi kiri tegak lurus sempurna di x = -radius * cos(pi/8)
           const a = ((i + 0.5) / sides) * Math.PI * 2;
           verts.push({ x: Math.cos(a) * radius, y: Math.sin(a) * radius });
         }
-        // Normalisasi agar tepi paling kiri tepat di -radius (195px -> 1210 - 195 = 1015)
         const maxAbsX = Math.max(...verts.map((v) => Math.abs(v.x)));
         const scale = radius / maxAbsX;
         verts.forEach((v) => { v.x *= scale; v.y *= scale; });
@@ -2249,7 +2076,6 @@
       document.querySelectorAll('.scallop-mini').forEach((el) => el.setAttribute('d', scallopMini20));
       document.querySelectorAll('.octagon-shape').forEach((el) => el.setAttribute('d', octagonPath195));
 
-      // Gambar 12 Tick Jam di Koordinat Global (460, 440)
       const clockTicksGroup = document.getElementById('s2-clock-ticks');
       if (clockTicksGroup) {
         let ticksMarkup = '';
@@ -2266,7 +2092,6 @@
         clockTicksGroup.innerHTML = ticksMarkup;
       }
 
-      // Animasi Gelombang Sinus Wavy Linear Progress
       const wavyElements = Array.from(document.querySelectorAll('[data-wavy="true"]'));
       const wavyClock = { phase: 0 };
 
@@ -2310,9 +2135,6 @@
         repeat: -1
       });
 
-      // =======================================================================
-      // 2. ORBIT ELIPS TRIGONOMETRI TEGAK LURUS (BABAK 5: rx=500, ry=235)
-      // =======================================================================
       const orbitCards = Array.from(document.querySelectorAll('.s5-mod-card'));
       const orbitLines = Array.from(document.querySelectorAll('.s5-conn-line'));
       const orbitState = { baseAngle: -Math.PI / 2, pausedByHover: false };
@@ -2327,7 +2149,6 @@
           const angle = orbitState.baseAngle + (i / orbitCards.length) * Math.PI * 2;
           const x = cx + Math.cos(angle) * rx;
           const y = cy + Math.sin(angle) * ry;
-          // Murni translate(x, y) — teks 100% horizontal & mudah dibaca!
           card.setAttribute('transform', `translate(${x.toFixed(2)}, ${y.toFixed(2)})`);
           if (orbitLines[i]) {
             orbitLines[i].setAttribute('x2', x.toFixed(2));
@@ -2337,7 +2158,6 @@
       }
       updateUprightOrbit();
 
-      // Ticker halus untuk memutar sudut orbit saat Babak 5 terlihat & tidak sedang di-hover
       gsap.ticker.add((_, deltaTime) => {
         if (orbitState.pausedByHover) return;
         const t = masterTL ? masterTL.time() : 0;
@@ -2352,9 +2172,6 @@
         card.addEventListener('pointerleave', () => { orbitState.pausedByHover = false; });
       });
 
-      // =======================================================================
-      // 3. SYNTHESIZER WEB AUDIO API (MATERIAL UI TAPS & CHORDS)
-      // =======================================================================
       class MaterialAudioEngine {
         constructor() {
           this.ctx = null;
@@ -2426,9 +2243,6 @@
 
       const audio = new MaterialAudioEngine();
 
-      // =======================================================================
-      // 4. PEDAGOGICAL CONTEXT PILLS, SUBTITLES, & SIDE SHEET DATA
-      // =======================================================================
       const SUB_SCENES = [
         { chap: 1, start: 0, end: 7, chip: 'sc1.chip', prob: 'sc1.prob', mech: 'agent.status.changed', res: 'sc1.res' },
         { chap: 1, start: 7, end: 15, chip: 'sc2.chip', prob: 'sc2.prob', mech: 'Orca Presence Plugin', res: 'sc2.res' },
@@ -2442,7 +2256,6 @@
         { chap: 5, start: 63, end: 76, chip: 'sc10.chip', prob: 'sc10.prob', mech: 'sc10.mech', res: 'sc10.res' }
       ];
 
-      // Teks subtitle disimpan sebagai kunci kamus (lihat I18N). Waktu start/end tidak diubah.
       const SUBTITLES = [
         { start: 0,    end: 3.5,  key: 'sub.01' },
         { start: 3.5,  end: 7.0,  key: 'sub.02' },
@@ -2464,7 +2277,6 @@
         { start: 69.5, end: 75.5, key: 'sub.18' }
       ];
 
-      // Judul file dan kode yang tidak berbahasa Indonesia tetap ditulis langsung (t() mengembalikannya apa adanya)
       const MODULE_DOCS = {
         'main.mts': {
           tag: 'm1.tag',
@@ -2534,9 +2346,6 @@
         }
       };
 
-      // =======================================================================
-      // 5. MASTER GSAP TIMELINE 75 DETIK (ANTI-OVERLAP & GEOMETRI PRESISI)
-      // =======================================================================
       const SPATIAL_SPRING = 'back.out(1.22)';
       const ELASTIC_SPRING = 'elastic.out(1, 0.78)';
       const EFFECTS_SPRING = 'power2.out';
@@ -2564,9 +2373,6 @@
         );
       }
 
-      // -----------------------------------------------------------------------
-      // BABAK 1 (0:00 - 0:15): FOKUS KIRI (0-7s) -> FOKUS KANAN + 3 CALLOUT (7-15s)
-      // -----------------------------------------------------------------------
       masterTL.set('#scene-1', { autoAlpha: 1, x: 0 }, 0);
       masterTL.set('#s1-left-card', { opacity: 1, scale: 1 }, 0);
       masterTL.set('#s1-right-card', { opacity: 0.32, scale: 0.98 }, 0);
@@ -2580,7 +2386,6 @@
         onStart: () => audio.tap(580)
       }, 0.35);
 
-      // Kapsul paneKey: "tab-1" berjalan di rel y=435 dari x=590 dan berhenti persis di x=676 (tepi luar lencana ?)
       masterTL.fromTo('#s1-panekey-pill',
         { attr: { transform: 'translate(590, 435)' }, opacity: 0 },
         { attr: { transform: 'translate(590, 435)' }, opacity: 1, duration: 0.3, onStart: () => audio.tap(640) },
@@ -2598,7 +2403,6 @@
         5.2
       );
 
-      // 0:07 -> Geser Fokus Mata ke Kartu Kanan + 3 Sequential Callouts
       masterTL.to('#s1-left-card', { opacity: 0.46, scale: 0.98, duration: 0.4, ease: EFFECTS_SPRING }, 7.0);
       masterTL.to('#s1-right-card', {
         opacity: 1,
@@ -2608,18 +2412,12 @@
         onStart: () => audio.chord([587.33, 739.99, 880])
       }, 7.0);
 
-      // Callout 1 (Logo OMP)
       masterTL.to(['#s1-hl-1', '#s1-callout-1'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(660) }, 7.5);
-      // Callout 2 (Hitungan Armada)
       masterTL.to('#s1-hl-1', { opacity: 0.25, duration: 0.25 }, 9.8);
       masterTL.to(['#s1-hl-2', '#s1-callout-2'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(720) }, 9.9);
-      // Callout 3 (Prompt Aman)
       masterTL.to('#s1-hl-2', { opacity: 0.25, duration: 0.25 }, 12.3);
       masterTL.to(['#s1-hl-3', '#s1-callout-3'], { opacity: 1, duration: 0.35, ease: EFFECTS_SPRING, onStart: () => audio.tap(780) }, 12.4);
 
-      // -----------------------------------------------------------------------
-      // BABAK 2 (0:15 - 0:27): SUB-ADEGAN 2A (15-21s) & SUB-ADEGAN 2B (21-27s)
-      // -----------------------------------------------------------------------
       transitionScene(masterTL, 14.8, '#scene-1', '#scene-2');
       masterTL.set('#s2-sub-a', { autoAlpha: 1 }, 14.9);
       masterTL.set('#s2-sub-b', { autoAlpha: 0 }, 14.9);
@@ -2660,7 +2458,6 @@
 
       masterTL.call(() => setQuotaState(0), null, 14.95);
 
-      // Kapsul #1..#5 masuk mengisi kuota dari 0/5 -> 5/5 PENUH!
       const okCaps = gsap.utils.toArray('.s2-cap-ok');
       okCaps.forEach((cap, idx) => {
         const t0 = 15.2 + idx * 0.42;
@@ -2675,7 +2472,6 @@
         masterTL.call(() => setQuotaState(stepNum), null, t0 + 0.33);
       });
 
-      // Kapsul #6..#10 menabrak tepi luar perisai (pusat kapsul x=930 + halfWidth 85 = 1015 tepat di tepi perisai!)
       const errCaps = gsap.utils.toArray('.s2-cap-err');
       errCaps.forEach((cap, idx) => {
         const t0 = 17.55 + idx * 0.54;
@@ -2691,7 +2487,6 @@
           },
           t0
         );
-        // Pantul mundur bersih tanpa menembus perisai
         masterTL.to(cap, {
           attr: { transform: `translate(775, ${bounceY})` },
           opacity: 0,
@@ -2699,7 +2494,6 @@
           ease: SPATIAL_SPRING
         }, t0 + 0.32);
 
-        // Getaran mikro pada perisai tepat saat tumbukan
         masterTL.fromTo('#s2-octagon-shield',
           { x: 1210 },
           { x: 1218, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' },
@@ -2713,7 +2507,6 @@
         17.88
       );
 
-      // SUB-ADEGAN 2B (0:21 - 0:27): FADE-OUT 2A BERSIH, JAM BERPUTAR PRESISI DI svgOrigin: "460 440"
       masterTL.to('#s2-sub-a', { autoAlpha: 0, duration: 0.28, ease: EFFECTS_SPRING }, 20.85);
       masterTL.fromTo('#s2-sub-b',
         { autoAlpha: 0 },
@@ -2726,7 +2519,6 @@
       masterTL.set(['#s2-min-hand', '#s2-hour-hand'], { rotation: 0, svgOrigin: '460 440' }, 21.1);
       masterTL.set('#s2-idle-ring', { strokeDashoffset: 754 }, 21.1);
 
-      // Jarum panjang 5 putaran (1800 deg) & jarum pendek 150 deg murni mengelilingi paku tengah (460, 440)!
       masterTL.to('#s2-min-hand', {
         rotation: 1800,
         svgOrigin: '460 440',
@@ -2761,7 +2553,6 @@
         21.4
       );
 
-      // Tepat di 05:00 (24.6s): Detak jantung rata jadi garis lurus & Avatar Worker menyusut redup
       masterTL.to('#s2-heartbeat-alive', { opacity: 0, duration: 0.22 }, 24.6);
       masterTL.to('#s2-heartbeat-flat', { opacity: 1, duration: 0.22 }, 24.6);
       masterTL.to('#s2-worker-avatar', { scale: 0.86, duration: 0.5, ease: SPATIAL_SPRING }, 24.6);
@@ -2773,16 +2564,12 @@
         24.85
       );
 
-      // -----------------------------------------------------------------------
-      // BABAK 3 (0:27 - 0:42): SISTEM SPOTLIGHT 3 KARTU BENTO
-      // -----------------------------------------------------------------------
       transitionScene(masterTL, 26.8, '#scene-2', '#scene-3');
 
       const gateStatusEl = document.getElementById('s3-gate-status');
       const storagePctEl = document.getElementById('s3-storage-pct');
       const stateCountEl = document.getElementById('s3-state-count');
 
-      // --- SPOTLIGHT KARTU 1 (27.0s - 32.0s): #pendingEvents ---
       masterTL.set('#s3-card-1', { opacity: 1, scale: 1.02 }, 27.0);
       masterTL.set(['#s3-card-2', '#s3-card-3'], { opacity: 0.42, scale: 0.98 }, 27.0);
       masterTL.call(() => {
@@ -2792,7 +2579,6 @@
         renderStateCount();
       }, null, 27.05);
 
-      // Kapsul ev1, ev2, ev3 datang berbaris rapi di depan gerbang tertutup
       masterTL.fromTo('#s3-ev1',
         { attr: { transform: 'translate(45, 115)' }, opacity: 0 },
         { attr: { transform: 'translate(212, 115)' }, opacity: 1, duration: 0.45, ease: SPATIAL_SPRING, onStart: () => audio.tap(560) },
@@ -2809,7 +2595,6 @@
         28.4
       );
 
-      // Bar storage.get() mengisi 0% -> 100%
       const storageProxy = { pct: 0 };
       masterTL.to('#s3-storage-bar', { attr: { width: 384 }, duration: 2.1, ease: 'power1.inOut' }, 27.4);
       masterTL.fromTo(storageProxy,
@@ -2825,7 +2610,6 @@
         27.4
       );
 
-      // Tepat saat 100% (29.55s): Gerbang terbuka ke atas & 3 kapsul mengalir masuk ke #state!
       masterTL.to('#s3-gate-bar', {
         attr: { transform: 'translate(254, -46)' },
         opacity: 0.25,
@@ -2850,11 +2634,9 @@
         }
       }, 29.95);
 
-      // --- SPOTLIGHT KARTU 2 (32.0s - 37.0s): Y-SPLITTER last-status.db ---
       masterTL.to('#s3-card-1', { opacity: 0.42, scale: 0.98, duration: 0.35, ease: EFFECTS_SPRING }, 32.0);
       masterTL.to('#s3-card-2', { opacity: 1, scale: 1.02, duration: 0.4, ease: SPATIAL_SPRING, onStart: () => audio.tap(640) }, 32.0);
 
-      // paneKey masuk dari kiri ke titik cabang scanner (165, 155)
       masterTL.fromTo('#s3-y-input',
         { attr: { transform: 'translate(54, 155)' }, opacity: 0 },
         { attr: { transform: 'translate(165, 155)' }, opacity: 1, duration: 0.75, ease: 'power2.inOut' },
@@ -2867,7 +2649,6 @@
         33.15
       );
 
-      // Cabang atas mengeluarkan lencana 8-Leaf Scallop OMP + Checking..., cabang bawah menjatuhkan prompt ke Tong Sampah!
       masterTL.fromTo('#s3-y-out-safe',
         { attr: { transform: 'translate(185, 130)' }, opacity: 0 },
         { attr: { transform: 'translate(318, 78)' }, opacity: 1, duration: 0.75, ease: SPATIAL_SPRING },
@@ -2886,11 +2667,9 @@
         onComplete: () => audio.thud()
       }, 33.93);
 
-      // --- SPOTLIGHT KARTU 3 (37.0s - 42.0s): KATUP LAJU 2 GERBANG SERI ---
       masterTL.to('#s3-card-2', { opacity: 0.42, scale: 0.98, duration: 0.35, ease: EFFECTS_SPRING }, 37.0);
       masterTL.to('#s3-card-3', { opacity: 1, scale: 1.02, duration: 0.4, ease: SPATIAL_SPRING, onStart: () => audio.tap(700) }, 37.0);
 
-      // 3 kapsul beruntun masuk ke Gerbang A (x=140) lalu melebur jadi 1
       ['#s3-b1', '#s3-b2', '#s3-b3'].forEach((sel, i) => {
         masterTL.fromTo(sel,
           { attr: { cx: 36 }, opacity: 1 },
@@ -2899,7 +2678,6 @@
         );
       });
 
-      // Paket 1 (Kembar #lastPayload) berjalan ke Gerbang B (x=276) lalu dibuang ke bawah (y=245)
       masterTL.fromTo('#s3-pkt-dup',
         { attr: { transform: 'translate(140, 128)' }, opacity: 1 },
         { attr: { transform: 'translate(276, 128)' }, duration: 0.55, ease: 'power1.inOut' },
@@ -2913,7 +2691,6 @@
         onStart: () => audio.thud()
       }, 38.85);
 
-      // Paket 2 (Baru) berjalan dari Gerbang A -> menembus Gerbang B -> lolos ke IPC (x=388)!
       masterTL.fromTo('#s3-pkt-new',
         { attr: { transform: 'translate(140, 128)' }, opacity: 1 },
         { attr: { transform: 'translate(388, 128)' }, duration: 0.85, ease: 'power2.out', onStart: () => audio.tap(800) },
@@ -2925,7 +2702,6 @@
         40.25
       );
 
-      // Pulihkan ketiga kartu Bento terang bersama di penghujung Babak 3
       masterTL.to(['#s3-card-1', '#s3-card-2', '#s3-card-3'], {
         opacity: 1,
         scale: 1,
@@ -2933,9 +2709,6 @@
         ease: EFFECTS_SPRING
       }, 41.2);
 
-      // -----------------------------------------------------------------------
-      // BABAK 4 (0:42 - 1:03): SUB-ADEGAN 4A (42-53s) & SHARED Y-AXIS 4B (53-63s)
-      // -----------------------------------------------------------------------
       transitionScene(masterTL, 41.8, '#scene-3', '#scene-4');
       masterTL.set('#s4-sub-a', { autoAlpha: 1, y: 0 }, 41.9);
       masterTL.set('#s4-sub-b', { autoAlpha: 0, y: 70 }, 41.9);
@@ -2948,7 +2721,6 @@
         ease: SPATIAL_SPRING
       }, 42.2);
 
-      // Di Kartu Minimal: Pita sensor menyapu "- my-app" dan "· Checking status" menjadi lencana Disensor!
       masterTL.fromTo('#s4a-sweep-1',
         { attr: { x: 560 } },
         { attr: { x: 1020 }, duration: 0.9, ease: 'power2.inOut', onStart: () => audio.tap(680) },
@@ -2965,7 +2737,6 @@
       masterTL.to('#s4a-raw-prog', { opacity: 0, duration: 0.15 }, 49.25);
       masterTL.to('#s4a-lock-prog', { opacity: 1, duration: 0.3, ease: SPATIAL_SPRING }, 49.3);
 
-      // 0:53 -> Transisi Vertikal (Shared Y-Axis) ke Diagram Besar Pipa Lokal discord-ipc-0
       masterTL.to('#s4-sub-a', {
         y: -70,
         autoAlpha: 0,
@@ -2984,14 +2755,12 @@
         53.05
       );
 
-      // JSON masuk ke mesin pengemas encodeFrame(), lalu keluar sebagai Gerbong 3 Sekat di pipa tengah
       masterTL.fromTo('#s4b-raw-json',
         { scale: 1, x: 120, opacity: 1 },
         { scale: 0.65, x: 225, opacity: 0, duration: 0.55, ease: 'power2.in' },
         53.9
       );
 
-      // Gerbong [ 4B Opcode: 1 | 4B Length: 142 | JSON SET_ACTIVITY ] meluncur di tengah pipa lalu masuk ke Decoder
       masterTL.fromTo('#s4b-binary-train',
         { attr: { transform: 'translate(-260, 456)' } },
         {
@@ -3009,7 +2778,6 @@
         ease: 'power1.inOut'
       }, 57.6);
 
-      // 3 Langkah Pembacaan Sekat Berurutan di createFrameDecoder() Discord Desktop
       masterTL.to('#s4b-step-1', { opacity: 1, duration: 0.3, onStart: () => audio.tap(660) }, 58.1);
       masterTL.to('#s4b-step-2', { opacity: 1, duration: 0.3, onStart: () => audio.tap(740) }, 59.1);
       masterTL.to('#s4b-step-3', {
@@ -3018,9 +2786,6 @@
         onStart: () => audio.chord([659.25, 783.99, 1046.5])
       }, 60.1);
 
-      // -----------------------------------------------------------------------
-      // BABAK 5 (1:03 - 1:15): ORBIT TRIGONOMETRI TEGAK LURUS 6 MODUL
-      // -----------------------------------------------------------------------
       transitionScene(masterTL, 62.8, '#scene-4', '#scene-5');
 
       masterTL.from('#s5-hub', {
@@ -3040,9 +2805,6 @@
 
       masterTL.set({}, {}, TOTAL_DURATION);
 
-      // =======================================================================
-      // 6. KONTROL INTERAKTIF TOOLBAR, CONTEXT PILL, & MODAL SIDE SHEET
-      // =======================================================================
       const elQuickStart = document.getElementById('btn-quick-start');
       const elBtnPlayPause = document.getElementById('btn-play-pause');
       const elPlayIcon = document.getElementById('play-icon');
@@ -3112,7 +2874,6 @@
         elTrack.setAttribute('aria-valuenow', String(Math.round(time)));
         elTimeReadout.textContent = `${formatTime(time)} / 1:15`;
 
-        // Sinkronisasi subtitle detik-demi-detik (teks diambil dari kamus bahasa aktif)
         const sub = SUBTITLES.find((s) => time >= s.start && time < s.end);
         if (sub) {
           const subText = t(sub.key);
@@ -3121,7 +2882,6 @@
           }
         }
 
-        // Sinkronisasi assist chip, M3 top context pill, & connected button group
         const subScene = SUB_SCENES.find((s) => time >= s.start && time < s.end) || SUB_SCENES[SUB_SCENES.length - 1];
         const chip = t(subScene.chip);
         const prob = t(subScene.prob);
@@ -3172,7 +2932,6 @@
         setPlayingUI(true);
       });
 
-      // Mute / Unmute SFX
       elBtnMute.addEventListener('click', () => {
         audio.unlock();
         audio.muted = !audio.muted;
@@ -3180,7 +2939,6 @@
         if (!audio.muted) audio.tap(660);
       });
 
-      // Light / Dark Mode M3 Toggle
       elBtnTheme.addEventListener('click', () => {
         audio.unlock();
         audio.tap(700);
@@ -3190,7 +2948,6 @@
         elThemeIcon.textContent = nextTheme === 'dark' ? 'light_mode' : 'dark_mode';
       });
 
-      // Connected Button Group Babak 1 - 5
       chapButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
           audio.unlock();
@@ -3209,7 +2966,6 @@
         });
       });
 
-      // Scrubber Pointer Dragging Mulus
       let isDragging = false;
       function seekFromPointer(clientX) {
         const rect = elTrack.getBoundingClientRect();
@@ -3239,7 +2995,6 @@
       elTrack.addEventListener('pointerup', endScrub);
       elTrack.addEventListener('pointercancel', endScrub);
 
-      // Modal Side Sheet Helper
       function renderSheet(doc) {
         elSheetTag.textContent = t(doc.tag);
         elSheetTitle.textContent = t(doc.title);
@@ -3270,7 +3025,6 @@
       elBtnCloseSheet.addEventListener('click', closeSheet);
       elScrim.addEventListener('click', closeSheet);
 
-      // Segmented Button Privasi (Full | Minimal | Off) -> Fokus ke Sub-Adegan 4A & Buka Side Sheet
       function selectPrivacyMode(mode, shouldOpenSheet = false) {
         audio.unlock();
         audio.tap(680);
@@ -3285,7 +3039,6 @@
             : capLabel;
         });
 
-        // Pastikan berada di Sub-Adegan 4A (setelah sapuan pita sensor selesai di detik 50.0)
         const now = masterTL.time();
         if (now < 42.5 || now > 52.4) {
           audio.scrubbing = true;
@@ -3325,7 +3078,6 @@
         card.addEventListener('click', () => selectPrivacyMode(card.dataset.privCard, true));
       });
 
-      // Klik Kapsul 6 Modul di Babak 5 -> Buka M3 Modal Side Sheet
       document.querySelectorAll('[data-module]').forEach((card) => {
         card.addEventListener('click', () => {
           audio.unlock();
@@ -3339,9 +3091,6 @@
         });
       });
 
-      // =======================================================================
-      // 7. PERGANTIAN BAHASA EN | ID (default EN, pilihan disimpan di localStorage)
-      // =======================================================================
       const langButtons = Array.from(document.querySelectorAll('.m3-lang-btn'));
 
       function syncLangUI() {
@@ -3352,7 +3101,6 @@
         });
       }
 
-      // Teks statis yang punya data-i18n / data-i18n-aria / data-i18n-title
       function applyStaticText() {
         document.documentElement.lang = currentLang;
         document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -3366,7 +3114,6 @@
         });
       }
 
-      // Teks dinamis dirender ulang dari state yang sudah ada, tanpa menyentuh timeline
       function refreshDynamicText() {
         renderQuota();
         renderGate();
@@ -3381,7 +3128,6 @@
         try {
           window.localStorage.setItem(LANG_STORAGE_KEY, currentLang);
         } catch (_) {
-          // Penyimpanan tidak tersedia: pilihan bahasa hanya berlaku sampai halaman ditutup
         }
         syncLangUI();
         applyStaticText();
@@ -3396,7 +3142,6 @@
         });
       });
 
-      // Pintasan Keyboard (Spasi untuk Play/Pause, Escape untuk tutup Side Sheet)
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Escape') {
           closeSheet();

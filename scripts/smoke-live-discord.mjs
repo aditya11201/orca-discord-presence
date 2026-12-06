@@ -1,10 +1,3 @@
-/**
- * Live smoke test: connects to the Discord IPC socket that is actually running
- * on this machine and publishes one activity, then clears it. Not part of the
- * suite — it mutates the user's Discord profile for a second or two.
- *
- * Run: node scripts/smoke-live-discord.mjs
- */
 import { DiscordPresenceClient } from '../dist/lib/discord-ipc.mjs'
 import { DEFAULT_CLIENT_ID } from '../dist/main.mjs'
 import { readAgentIdentities, resolveAgentImage } from '../dist/lib/agent-identity.mjs'
@@ -40,9 +33,6 @@ const client = new DiscordPresenceClient({ clientId: DEFAULT_CLIENT_ID, log: () 
 await client.connect()
 console.log('connected:', client.socketPath)
 
-// Real agent identities from the running Orca install, joined onto a fake pane.
-// An argument forces one agent id, which is how the OMP/default artwork paths
-// get checked against the live proxy without waiting for that agent to run.
 const forcedAgent = process.argv[2]
 const identities = readAgentIdentities({})
 console.log(

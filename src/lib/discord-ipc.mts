@@ -1,14 +1,3 @@
-/**
- * Minimal Discord Rich Presence IPC client.
- *
- * Deliberately dependency-free: Orca installs plugins as plain directories with
- * no install step, so a `node_modules` tree would have to be vendored into the
- * repo. The protocol is small enough that talking to it directly is less code
- * than vendoring `discord-rpc` would be.
- *
- * Wire format is an 8-byte little-endian header (opcode, payload length)
- * followed by a UTF-8 JSON payload.
- */
 
 import net from 'node:net'
 import { randomUUID } from 'node:crypto'
@@ -25,12 +14,10 @@ export const OP = {
 export type Opcode = (typeof OP)[keyof typeof OP]
 
 const HEADER_BYTES = 8
-/** Defensive cap: a well-behaved Discord never sends frames near this size. */
 const MAX_PAYLOAD_BYTES = 1024 * 1024
 const CONNECT_TIMEOUT_MS = 5_000
 const READY_TIMEOUT_MS = 10_000
 
-/** The subset of Discord's response envelope this client acts on. */
 type IpcResponse = {
   cmd?: string
   evt?: string | null
@@ -41,10 +28,6 @@ type IpcResponse = {
 
 export type DecodedFrame = { op: number; data: IpcResponse }
 
-/**
- * Rich Presence activity payload. Only the fields this plugin sets are
- * declared; Discord ignores unknown keys but there is no reason to invent them.
- */
 export type DiscordActivity = {
   details?: string
   state?: string
@@ -58,13 +41,6 @@ export type DiscordActivity = {
   instance?: boolean
 }
 
-/**
- * Arguments for Discord's SET_ACTIVITY command.
- *
- * `null` must survive JSON serialization: it is the protocol's explicit
- * "clear this process' activity" value. Omitting the property leaves Discord
- * free to retain the previous card.
- */
 export function activityCommandArgs(
   activity: DiscordActivity | null,
   pid: number = process.pid
@@ -81,12 +57,6 @@ export function encodeFrame(op: number, payload: unknown): Buffer {
   return frame
 }
 
-/**
- * Streaming frame decoder. Returns a `push(chunk)` that yields whole frames and
- * keeps the remainder buffered — a socket read can split or coalesce frames
- * arbitrarily, so neither "one chunk is one frame" nor "one frame per read"
- * holds.
- */
 export function createFrameDecoder(): (chunk: Buffer) => DecodedFrame[] {
   let buffered = Buffer.alloc(0)
   return function push(chunk: Buffer): DecodedFrame[] {
@@ -149,13 +119,6 @@ export type DiscordPresenceClientOptions = {
   env?: NodeJS.ProcessEnv
 }
 
-/**
- * Connects, handshakes, and keeps one activity published.
- *
- * The client owns no retry policy of its own — the caller drives reconnection,
- * because in Orca the worker itself may be reaped at any time and a retry loop
- * that outlives its owner is worse than no retry loop.
- */
 export class DiscordPresenceClient {
   readonly clientId: string
   connected = false
@@ -180,7 +143,6 @@ export class DiscordPresenceClient {
     this.#env = env
   }
 
-  /** Tries every candidate path until one completes a handshake. */
   async connect(): Promise<string> {
     const uid = typeof process.getuid === 'function' ? process.getuid() : undefined
     const candidates = probeSocketPaths({ platform: this.#platform, env: this.#env, uid })
@@ -254,7 +216,6 @@ export class DiscordPresenceClient {
     })
   }
 
-  /** Wires the long-lived listeners once the handshake has succeeded. */
   #attach(socket: net.Socket): void {
     const decode = createFrameDecoder()
     socket.on('data', (chunk: Buffer) => {
@@ -333,7 +294,6 @@ export class DiscordPresenceClient {
     })
   }
 
-  /** `activity: null` clears the status without dropping the connection. */
   setActivity(activity: DiscordActivity | null): Promise<unknown> {
     return this.#command('SET_ACTIVITY', activityCommandArgs(activity))
   }
@@ -352,7 +312,6 @@ export class DiscordPresenceClient {
       try {
         socket.write(encodeFrame(OP.CLOSE, {}))
       } catch {
-        // Socket already gone; destroying is all that is left to do.
       }
       socket.destroy()
     }

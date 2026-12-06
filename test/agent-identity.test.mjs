@@ -15,7 +15,6 @@ import {
   resolveUserDataDir
 } from '../dist/lib/agent-identity.mjs'
 
-/** Mirrors the host's `agent-hooks/last-status.json` layout for one pane row. */
 function writeStatusFile(dir, entries) {
   const hooks = join(dir, 'agent-hooks')
   mkdirSync(hooks, { recursive: true })
@@ -27,12 +26,6 @@ function writeStatusFile(dir, entries) {
   return join(hooks, AGENT_STATE_FILE_NAME)
 }
 
-/**
- * A row shaped like the one the host writes: Orca persists every hook event,
- * keyed by pane key, with the agent id in `payload.agentType`. Prompt and
- * assistant-message fields are deliberately present to prove this module never
- * copies them out.
- */
 function row({ agent, source, presenceAgent, receivedAt, prompt }) {
   return {
     paneKey: 'pane-1',
@@ -67,13 +60,11 @@ test('resolveUserDataDir follows the platform conventions', () => {
     resolveUserDataDir('linux', { HOME: '/home/someone', XDG_CONFIG_HOME: '/xdg' }),
     '/xdg/Orca'
   )
-  // No HOME at all is a valid configuration: the caller gets null, not a throw.
   assert.equal(resolveUserDataDir('darwin', {}), null)
 })
 
 test('resolveUserDataDir honours an absolute override', () => {
   assert.equal(resolveUserDataDir('darwin', { HOME: '/nope' }, '/custom/state'), '/custom/state')
-  // A relative or absent override falls back to platform resolution.
   assert.equal(resolveUserDataDir('darwin', { HOME: '/home/x' }, 'relative'), '/home/x/Library/Application Support/Orca')
 })
 
@@ -88,7 +79,6 @@ test('readAgentIdentities maps pane keys to the agent id', () => {
     ['pane-1', { agent: 'opencode', receivedAt: 1000 }],
     ['pane-2', { agent: 'omp', receivedAt: 2000 }]
   ])
-  // The row's prompt and assistant message must not survive the read.
   const serialized = JSON.stringify(identities)
   assert.ok(!serialized.includes('private prompt text'))
   assert.ok(!serialized.includes('secret answer'))
@@ -130,17 +120,13 @@ test('readAgentIdentities falls back to source and agentPresence.agent', () => {
 
 test('readAgentIdentities degrades to empty on every failure mode', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-identity-'))
-  // Missing file: the normal state before the first agent runs.
   assert.equal(readAgentIdentities({ agentStateDir: dir }).size, 0)
-  // Malformed JSON.
   writeStatusFile(dir, {}) && writeFileSync(join(dir, 'agent-hooks', AGENT_STATE_FILE_NAME), '{oops')
   assert.equal(readAgentIdentities({ agentStateDir: dir }).size, 0)
-  // Oversized file.
   const big = mkdtempSync(join(tmpdir(), 'agent-identity-'))
   writeStatusFile(big, {})
   writeFileSync(join(big, 'agent-hooks', AGENT_STATE_FILE_NAME), 'x'.repeat(64), 'utf8')
   assert.equal(readAgentIdentities({ agentStateDir: big, maxBytes: 32 }).size, 0)
-  // Rows without any agent id are skipped rather than published as "".
   const blank = mkdtempSync(join(tmpdir(), 'agent-identity-'))
   writeStatusFile(blank, { 'pane-1': { payload: { state: 'done' } } })
   assert.equal(readAgentIdentities({ agentStateDir: blank }).size, 0)
@@ -163,13 +149,10 @@ test('resolveAgentImage prefers the override, then the built-in source, then the
     resolveAgentImage('omp', { agentImages, fallbackImage: 'orca' }).key,
     'https://example.com/my-omp.png'
   )
-  // A built-in source is only used when no override names that agent.
   assert.equal(
     resolveAgentImage('opencode', { agentImages, fallbackImage: 'orca' }).key,
     DEFAULT_AGENT_IMAGE_SOURCES['opencode']
   )
-  // An unmapped agent keeps the fallback: publishing an asset key the Discord
-  // application does not host would render an empty square.
   assert.deepEqual(resolveAgentImage('some-new-agent', { agentImages, fallbackImage: 'orca' }), {
     key: 'orca',
     text: 'some-new-agent'
@@ -210,8 +193,6 @@ test('Antigravity bots and chats publish the built-in Antigravity artwork', () =
 })
 
 test('a rejected override falls through to the next source', () => {
-  // A file path or a non-image URL would be sent to Discord as-is and rejected,
-  // so it is ignored rather than published.
   assert.equal(
     resolveAgentImage('omp', { agentImages: { omp: '/tmp/logo.png' } }).key,
     DEFAULT_AGENT_IMAGE_SOURCES['omp']
@@ -220,8 +201,6 @@ test('a rejected override falls through to the next source', () => {
     resolveAgentImage('omp', { agentImages: { omp: 'https://example.com/logo.svg' } }).key,
     DEFAULT_AGENT_IMAGE_SOURCES['omp']
   )
-  // For an agent with no built-in source, the rejected override lands on the
-  // configured fallback rather than on a key nothing hosts.
   assert.deepEqual(
     resolveAgentImage('shepherd', { agentImages: { shepherd: '/tmp/x.png' }, fallbackImage: 'orca' }),
     { key: 'orca', text: 'shepherd' }
@@ -244,7 +223,7 @@ test('readAgentImages keeps only usable entries', () => {
 test('resolveAgentStateFile joins the host state path', () => {
   assert.equal(resolveAgentStateFile('/custom'), '/custom/agent-hooks/last-status.json')
   const home = process.env['HOME']
-  if (typeof home === 'string' && home) {
+  if (process.platform === 'darwin' && typeof home === 'string' && home) {
     assert.equal(
       resolveAgentStateFile(undefined),
       join(home, 'Library', 'Application Support', 'Orca', 'agent-hooks', 'last-status.json')

@@ -1,31 +1,11 @@
-/**
- * Agent identities come from Orca's internal `agent-hooks/last-status` storage.
- * Missing or invalid data yields no identity; `agentStateDir` overrides the path.
- * Only agent IDs and current-turn OMP intent labels are extracted, not prompts,
- * assistant messages, or tool arguments.
- */
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { stripVTControlCharacters } from 'node:util';
-/** Directory under userData holding the persisted agent status rows. */
 export const AGENT_STATE_DIR_NAME = 'agent-hooks';
-/** File under that directory holding one row per pane key. */
 export const AGENT_STATE_FILE_NAME = 'last-status.json';
-/**
- * The real file carries prompts and last assistant messages, so it grows with
- * the fleet; a cap keeps a pathological host file from stalling the worker.
- */
 export const AGENT_STATE_MAX_BYTES = 2 * 1024 * 1024;
-/** Rows beyond this are ignored; Orca panes are far fewer. */
 export const AGENT_ENTRY_LIMIT = 512;
-/**
- * Where `<userData>` lives, per platform. Deliberately derived from the worker
- * environment allowlist (HOME, USERPROFILE) rather than electron's app paths:
- * a plugin worker has neither `app.getPath` nor `APPDATA`/`XDG_CONFIG_HOME`
- * guaranteed, but it does have HOME and USERPROFILE, and the XDG default
- * (`~/.config`) needs nothing else.
- */
 export function resolveUserDataDir(platform = process.platform, env = process.env, override) {
     if (typeof override === 'string' && isAbsolute(override.trim())) {
         return override.trim();
@@ -46,7 +26,6 @@ export function resolveUserDataDir(platform = process.platform, env = process.en
     const base = xdg && isAbsolute(xdg) ? xdg : join(home, '.config');
     return join(base, 'Orca');
 }
-/** Absolute path of the persisted agent status file. */
 export function resolveAgentStateFile(agentStateDir) {
     const userData = resolveUserDataDir(process.platform, process.env, agentStateDir);
     return userData ? join(userData, AGENT_STATE_DIR_NAME, AGENT_STATE_FILE_NAME) : null;
@@ -62,11 +41,6 @@ function firstString(...values) {
     }
     return '';
 }
-/**
- * Agent id for one persisted row. `payload.agentType` is the authoritative
- * field; `agentPresence.agent` is the host's own presence record; `source` is
- * last because it names whatever wrote the row, not necessarily an agent.
- */
 function readRowAgent(entry) {
     const payload = asRecord(entry['payload']);
     const presence = asRecord(entry['agentPresence']);
@@ -95,7 +69,6 @@ function readOmpProgress(entry) {
         const file = fstatSync(fd);
         if (!file.isFile() || file.size === 0)
             return undefined;
-        // ponytail: 128 KiB tail; scan backward in chunks if large entries hide progress markers.
         const length = Math.min(file.size, 128 * 1024);
         const offset = file.size - length;
         const buffer = Buffer.allocUnsafe(length);
@@ -123,7 +96,6 @@ function readOmpProgress(entry) {
         }
     }
     catch {
-        // A missing, rotating, or unreadable transcript must not stop presence updates.
     }
     finally {
         if (fd !== undefined)
@@ -132,7 +104,6 @@ function readOmpProgress(entry) {
     return undefined;
 }
 const CONTROL_CHAR_RE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f]', 'g');
-/** Strip control characters and clamp to Discord's 64-character field limit. */
 function sanitizeProgress(value) {
     const label = stripVTControlCharacters(value)
         .replace(CONTROL_CHAR_RE, ' ').replace(/\s+/g, ' ').trim();
@@ -141,7 +112,6 @@ function sanitizeProgress(value) {
     const characters = Array.from(label);
     return characters.length > 64 ? `${characters.slice(0, 61).join('')}...` : label;
 }
-/** OpenCode stores its session parts in a SQLite database under the XDG data dir. */
 function resolveOpenCodeDbPath(override, env = process.env) {
     if (typeof override === 'string' && isAbsolute(override.trim()))
         return override.trim();
@@ -152,10 +122,6 @@ function resolveOpenCodeDbPath(override, env = process.env) {
     const base = xdg && isAbsolute(xdg) ? xdg : join(home, '.local', 'share');
     return join(base, 'opencode', 'opencode.db');
 }
-/**
- * OpenCode has no intent transcript; the TUI's per-tool label lives in
- * `session_part.data.state.metadata.title` while a tool is running.
- */
 function readOpenCodeProgress(entry, override) {
     if (asRecord(entry['payload'])?.['state'] !== 'working')
         return undefined;
@@ -191,7 +157,6 @@ function readOpenCodeProgress(entry, override) {
         }
     }
     catch {
-        // A missing or reshaped OpenCode store must not stop presence updates.
     }
     finally {
         db?.close();
@@ -205,13 +170,6 @@ function readProgress(agent, entry, options) {
         return readOpenCodeProgress(entry, options.openCodeDbPath);
     return undefined;
 }
-/**
- * paneKey → agent identity, for the panes Orca has a persisted row for.
- *
- * Every failure mode returns an empty map: the file being absent is the normal
- * state before the first agent runs, and a host that reshapes or drops it must
- * not take the presence down with it.
- */
 export function readAgentIdentities(options = {}) {
     const identities = new Map();
     const path = resolveAgentStateFile(options.agentStateDir);
@@ -245,7 +203,6 @@ export function readAgentIdentities(options = {}) {
                     });
                 }
                 catch {
-                    // Ignore invalid rows without losing other agents.
                 }
             }
             return identities;
@@ -255,7 +212,6 @@ export function readAgentIdentities(options = {}) {
         }
     }
     catch {
-        // Older Orca releases store the same data as JSON.
     }
     try {
         if (statSync(path).size > maxBytes) {
@@ -285,28 +241,17 @@ export function readAgentIdentities(options = {}) {
         }
     }
     catch {
-        // Unreadable, permission-denied or reshaped: no identities is a valid answer.
     }
     return identities;
 }
-/**
- * Artwork for the agents this plugin can name without configuration. Every URL
- * is checked to respond with an image content type before being shipped here;
- * Discord proxies each one once and caches it, so publishing costs no request.
- *
- * `omp` and `claude` use this repository's transparent animated artwork;
- * `agentImages` can still override them.
- */
 export const DEFAULT_AGENT_IMAGE_SOURCES = Object.freeze({
     omp: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/omp-tetris-transparent.webp',
     opencode: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
-    // Orca's second OpenCode runtime; same product, same artwork.
     opencode2: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/opencode.webp',
     claude: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/claude-code.webp',
     openclaude: 'https://raw.githubusercontent.com/stablyai/orca/main/resources/openclaude-logo.png',
     antigravity: 'https://raw.githubusercontent.com/aditya11201/orca-discord-presence/main/assets/antigravity-gradient-smaller.webp'
 });
-/** Display names for the agents Orca ships artwork for. */
 const AGENT_DISPLAY_NAMES = Object.freeze({
     omp: 'Oh My Pi (OMP)',
     opencode: 'OpenCode',
@@ -318,12 +263,6 @@ const AGENT_DISPLAY_NAMES = Object.freeze({
 export function describeAgent(agent) {
     return AGENT_DISPLAY_NAMES[agent] ?? agent;
 }
-/**
- * Discord accepts either an `https://` image URL (proxied once, then cached) or
- * a plain asset key naming art uploaded to the application. Anything else — a
- * file path, a non-image URL, a key with a colon — would be sent as-is and
- * rejected, so it is filtered out here.
- */
 const IMAGE_URL_RE = /^https:\/\/\S+\.(?:png|jpe?g|gif|webp)$/i;
 const ASSET_KEY_RE = /^[A-Za-z0-9_-]+$/;
 function isUsableImage(value) {
@@ -336,11 +275,6 @@ function isUsableImage(value) {
     }
     return IMAGE_URL_RE.test(trimmed) || ASSET_KEY_RE.test(trimmed);
 }
-/**
- * Artwork for one agent. A per-agent override wins over the built-in source,
- * and an unmapped agent keeps `fallbackImage` — a missing asset key would
- * publish an empty square, which is worse than the Orca logo.
- */
 export function resolveAgentImage(agent, { agentImages, fallbackImage }) {
     const override = agentImages?.[agent];
     if (isUsableImage(override)) {
@@ -352,7 +286,6 @@ export function resolveAgentImage(agent, { agentImages, fallbackImage }) {
     }
     return { key: fallbackImage ?? '', text: describeAgent(agent) };
 }
-/** Reads a `{ "<agent>": "<asset key or https url>" }` settings object. */
 export function readAgentImages(configured) {
     const record = asRecord(configured);
     if (!record) {
