@@ -1,21 +1,4 @@
-/**
- * Type declarations for Orca's plugin worker API (`pluginApi: 1`).
- *
- * Orca ships no types package for plugin authors, so this file is a
- * hand-maintained transcription of the host's own contracts:
- *
- *   - `src/shared/plugins/plugin-host-api.ts`     — method params/results
- *   - `src/shared/plugins/plugin-events.ts`       — event payloads
- *   - `src/shared/plugins/plugin-capabilities.ts` — capability kinds
- *   - `src/shared/agent-status-types.ts`          — agent states
- *   - `src/main/plugins/plugin-host-runtime.ts`   — the `orca` object's shape
- *
- * The whole plugin API is marked EXPERIMENTAL upstream ("no compatibility
- * promises until pluginApi v1 freezes"), so treat a type error after an Orca
- * upgrade as a real signal rather than something to cast away.
- */
 
-/** `PLUGIN_CAPABILITY_KINDS`. */
 export type PluginCapabilityKind =
   | 'workspace:read'
   | 'terminal:send'
@@ -24,7 +7,6 @@ export type PluginCapabilityKind =
   | 'agent:read'
   | 'settings:own'
 
-/** `AGENT_STATUS_STATES`. */
 export type AgentStatusState = 'working' | 'blocked' | 'waiting' | 'done'
 
 export type WorktreeCreatedPayload = {
@@ -47,7 +29,6 @@ export type AgentStatusChangedPayload = {
   receivedAt: number
 }
 
-/** `PLUGIN_EVENT_NAMES` — a closed set in v0. */
 export type PluginEventMap = {
   'workspace.created': WorktreeCreatedPayload
   'workspace.removed': WorktreeRemovedPayload
@@ -56,26 +37,15 @@ export type PluginEventMap = {
 
 export type PluginEventName = keyof PluginEventMap
 
-/**
- * Result of `workspace.readContext`. Nullable: there may be no focused
- * worktree, in which case the host returns null rather than an empty object.
- */
 export type WorkspaceContext = {
   branch: string
   displayName: string
   terminals: Array<{ id: string }>
-  /** Enriched locally from Orca's terminal list, not the plugin host projection. */
   worktreeId?: string
 } | null
 
-/** JSON is all that crosses the storage and settings boundary. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
-/**
- * `PLUGIN_HOST_API_V0`. `params: void` marks the methods whose parameters the
- * host schema declares optional — the call signature below then forbids
- * passing one at all, which keeps a typo from silently becoming an argument.
- */
 export type HostCallMap = {
   'workspace.readContext': { params: void; result: WorkspaceContext }
   'terminal.sendText': {
@@ -121,7 +91,6 @@ export interface OrcaEventsApi {
   ): void
 }
 
-/** The object handed to the default-exported `activate`. */
 export interface OrcaPluginApi {
   commands: OrcaCommandsApi
   events: OrcaEventsApi

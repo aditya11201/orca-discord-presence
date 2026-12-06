@@ -1,26 +1,7 @@
-/**
- * Pure state model: Orca events in, a Discord activity payload out.
- *
- * Kept free of IPC and of the `orca` host API so the interesting parts — what
- * counts as "working", what leaks at each privacy level, how a payload degrades
- * when a field is missing — are testable without a Discord client or a running
- * Orca.
- *
- * Event payloads arrive as `unknown` even though the host validates them with
- * zod before delivery. The host's guarantee is worth trusting for shape, not
- * for this plugin's own storage round-trip, and one validation path is simpler
- * to reason about than two.
- */
 import { basename } from 'node:path';
 import { describeAgent } from './agent-identity.mjs';
-/** Orca's agent states, from `AGENT_STATUS_STATES` in the host. */
 export const AGENT_STATES = ['working', 'blocked', 'waiting', 'done'];
 export const PRIVACY_LEVELS = ['full', 'minimal', 'off'];
-/**
- * Default is `minimal`, not `full`. Branch names routinely carry ticket ids and
- * client names, and a status that silently published them the moment the plugin
- * was enabled would be a bad default even though it is the more interesting one.
- */
 export const DEFAULT_PRIVACY = 'minimal';
 export const WORKING_LABEL_INTERVAL_MS = 15_000;
 const WORKING_LABELS = [
@@ -37,51 +18,21 @@ const WORKING_LABELS = [
     'Hoping it compiles', 'Bracing for code review', 'Fearing the red squiggles',
     'Nail-biting', 'Pacing'
 ];
-/**
- * Leading segment of the details line — the closest thing to a card "header"
- * this plugin controls. Discord renders the application's own name above it and
- * that name cannot be set over IPC, so the header lives in `details` instead.
- * Set the setting to `""` to drop the segment entirely.
- */
 export const DEFAULT_HEADER = '{agent}';
-/**
- * A header is a template, not a literal, so that a header naming the workspace
- * still obeys the privacy level. Baking `checkout-service` into the setting
- * would keep publishing it after a drop to `minimal`; `{workspace}` blanks out
- * instead.
- */
 const HEADER_TOKENS = /\{(workspace|branch|agent)\}/g;
-/** Segment separator inside a header template, and between details segments. */
 const SEGMENT_SEPARATOR = ' · ';
-/**
- * What the **Set Header** command cycles through when the host hands it no
- * argument. Ends on `''` — hiding the header entirely is a real choice, and a
- * cycle that cannot reach it would force a trip to the settings file.
- */
 export const HEADER_PRESETS = [
     DEFAULT_HEADER,
     '{workspace}',
     '{workspace} · {branch}',
     ''
 ];
-/** A public image URL works without an uploaded Discord art asset. */
 export const DEFAULT_LARGE_IMAGE = 'https://raw.githubusercontent.com/stablyai/orca/main/resources/app-icons/orca-blue.png';
 export const DEFAULT_LARGE_TEXT = 'Orca';
-/** Shown at `minimal` when the header has been blanked out. */
 const FALLBACK_DETAILS = 'Working in Orca';
-/**
- * How many workspace names the status line lists before collapsing the rest
- * into `+N`. Three keeps the line readable on a Discord profile card.
- */
 const MAX_WORKSPACE_NAMES = 3;
-/** Discord rejects a details/state string shorter than 2 or longer than 128. */
 const FIELD_MIN = 2;
 const FIELD_MAX = 128;
-/**
- * Pane statuses older than this are dropped. The worker is reaped after 5
- * minutes idle and rehydrates from storage on the next event, so without a TTL
- * a fleet that was busy yesterday would still read as busy today.
- */
 export const STALE_STATUS_MS = 6 * 60 * 60 * 1000;
 export function createPresenceState() {
     return { worktrees: new Map(), panes: new Map() };
@@ -135,17 +86,10 @@ export function applyAgentStatus(state, payload) {
         worktreeId: typeof worktreeId === 'string' ? worktreeId : null,
         state: agentState,
         receivedAt: typeof receivedAt === 'number' ? receivedAt : 0,
-        // Why: the event stream carries no agent identity, so a status update must
-        // not clear one an earlier identity join filled in.
         ...(previous?.agent ? { agent: previous.agent } : {})
     });
     return state;
 }
-/**
- * Joins host-persisted agent identities onto the panes already tracked.
- * Identities for unknown panes are ignored: adopting them would inflate the
- * fleet counts with panes Orca never projected to this plugin.
- */
 export function applyAgentIdentities(state, identities) {
     for (const [paneKey, pane] of state.panes) {
         const identity = identities.get(paneKey);
@@ -177,7 +121,6 @@ export function pruneStale(state, now) {
     }
     return state;
 }
-/** Storage holds JSON, so Maps round-trip through plain objects. */
 export function serializeState(state) {
     return {
         worktrees: Object.fromEntries(state.worktrees),
@@ -214,13 +157,6 @@ export function deserializeState(raw) {
     }
     return state;
 }
-/**
- * Most recent identified agent, scoped to the focused workspace when provided.
- * Terminal ids identify the workspace first; a unique branch is the fallback.
- *
- * Ties and zero timestamps resolve by pane key so the choice is deterministic
- * across worker restarts — an unstable payload would republish for nothing.
- */
 export function latestAgent(state, focus) {
     let worktreeIds;
     if (focus) {
@@ -236,7 +172,6 @@ export function latestAgent(state, focus) {
             const branch = focus.branch.trim().replace(/^refs\/heads\//, '');
             const matches = [...state.worktrees].filter(([, tree]) => branch ? tree.branch.replace(/^refs\/heads\//, '') === branch
                 : basename(tree.path) === focus.displayName.trim());
-            // ponytail: ambiguous branches stay unnamed; a host-provided worktree id would remove this limit.
             if (matches.length !== 1)
                 return null;
             worktreeIds.add(matches[0][0]);
@@ -275,30 +210,15 @@ export function summarize(state) {
         panes: state.panes.size,
         worktrees: state.worktrees.size,
         activeWorktrees: activeWorktrees.size,
-        // Sorted, not insertion-ordered: pane events arrive in whatever order the
-        // fleet happens to emit them, and an unstable order would republish an
-        // otherwise identical payload against the rate limit.
         activeWorktreeIds: [...activeWorktrees].sort()
     };
 }
-/**
- * Display name for a worktree. The path's basename is the directory an agent
- * actually works in, which is what a reader recognises; the branch is the
- * fallback for a worktree the host reported without a path.
- */
 function worktreeName(record) {
     if (record?.path) {
         return basename(record.path);
     }
     return record?.branch.trim() ?? '';
 }
-/**
- * Names of the workspaces (worktrees) that currently have a working agent.
- *
- * Only worktrees seen through `worktree.created` can be named — one that
- * existed before the plugin was installed is known by id alone, so the list
- * comes back short and `describeActivity` falls back to counting.
- */
 export function describeWorkspaces(state, summary = summarize(state)) {
     const names = [];
     for (const worktreeId of summary.activeWorktreeIds) {
@@ -316,17 +236,6 @@ function listNames(names) {
     const shown = names.slice(0, MAX_WORKSPACE_NAMES).join(', ');
     return `${shown} +${names.length - MAX_WORKSPACE_NAMES}`;
 }
-/**
- * The status line: a display-only working label followed by the fleet counts.
- *
- * `blocked` and `waiting` are separate segments even though Orca renders both
- * as its `permission` status — the distinction is free here and tells a reader
- * whether the fleet is stuck or merely asking.
- *
- * `workspaces` names the worktrees the working agents sit in. It is passed only
- * at `full` privacy — at `minimal` the trailing segment stays a bare count, so
- * the shape of the fleet still shows without leaking what it is working on.
- */
 export function describeActivity(summary, workspaces = [], elapsedMs = 0) {
     const parts = [];
     if (summary.working > 0) {
@@ -349,11 +258,6 @@ export function describeActivity(summary, workspaces = [], elapsedMs = 0) {
     }
     return parts.join(SEGMENT_SEPARATOR);
 }
-/**
- * Project label from whatever the host gave us. `workspace.readContext` returns
- * a display name for the focused worktree; a worktree seen only through
- * `worktree.created` has just a path, whose basename is the best available name.
- */
 export function describeProject(focus, state) {
     const displayName = focus?.displayName.trim();
     if (displayName) {
@@ -368,15 +272,6 @@ export function describeProject(focus, state) {
     const [first] = state.worktrees.values();
     return first?.path ? basename(first.path) : '';
 }
-/**
- * Expands a header template. `{workspace}` and `{branch}` resolve only at
- * `full`; at `minimal` they blank out. Templates rendered blank fall back to AI Agent,
- * except the default header shows Idle when no agents are running. `{agent}`
- * uses the same latest pane as the logo, regardless of artwork settings.
- *
- * Segments are split on `·` so that a token dropping out takes its separator
- * with it, so `{workspace} · {branch}` never reads as `· `.
- */
 export function renderHeader(template, { focus, state, privacy }) {
     const trimmed = template.trim();
     if (!trimmed) {
@@ -396,10 +291,6 @@ export function renderHeader(template, { focus, state, privacy }) {
         .join(SEGMENT_SEPARATOR);
     return rendered || (trimmed === DEFAULT_HEADER && state.panes.size === 0 ? 'Idle' : 'AI Agent');
 }
-/**
- * Next template in the cycle. A header the user typed by hand is not in the
- * list, so cycling from it starts the presets over from the top.
- */
 export function nextHeader(current) {
     const index = HEADER_PRESETS.indexOf(current.trim());
     const next = index < 0 ? HEADER_PRESETS[0] : HEADER_PRESETS[(index + 1) % HEADER_PRESETS.length];
@@ -413,7 +304,6 @@ function clampField(value) {
     return trimmed.length > FIELD_MAX
         ? `${trimmed.slice(0, FIELD_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…` : trimmed;
 }
-/** Drops repeats so a header of "Orca" plus a project named "orca" reads once. */
 function dedupeSegments(segments) {
     const seen = new Set();
     const kept = [];
@@ -426,18 +316,6 @@ function dedupeSegments(segments) {
     }
     return kept;
 }
-/**
- * Builds the payload handed to SET_ACTIVITY. Returns `null` when nothing should
- * be published — the caller clears the status rather than sending an empty one.
- *
- * The card reads top to bottom as:
- *
- *   OpenCode 2 - my app                  ← details: agent and focused workspace
- *   Vibing · 2 agents working · in my-app ← state: working label and fleet
- *
- * `startedAt` is supplied by the runtime and stays unchanged across workspace
- * switches. Public details are limited to 64 characters, including "...".
- */
 export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0, header, assets, agentImage }) {
     if (privacy === 'off') {
         return null;
@@ -448,8 +326,6 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
     const selected = latestAgent(state, privacy === 'full' ? focus : undefined);
     const pane = selected ? state.panes.get(selected.paneKey) : undefined;
     const progress = privacy === 'full' && pane?.state === 'working' ? pane.progress : undefined;
-    // Why: a bot's name is a workspace-level label, so it follows the same rule as
-    // workspace names — shown at `full`, absent everywhere else.
     const bot = privacy === 'full' ? pane?.bot : undefined;
     const botLabel = bot
         ? clampField(pane?.agent ? `Bot ${bot} · ${describeAgent(pane.agent)}` : `Bot ${bot}`)
@@ -469,8 +345,6 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
         activity.details = clampField(characters.length > 64 ? `${characters.slice(0, 61).join('')}...` : details) ?? clampField(FALLBACK_DETAILS);
     }
     else {
-        // `minimal`: the fleet's shape is not sensitive, its names are — so the
-        // header is all that survives, and a blanked header leaves details unset.
         activity.details = heading ? clampField(heading) : undefined;
     }
     const description = describeActivity(summary, progress ? [] : privacy === 'full' ? describeWorkspaces(state, summary) : [], elapsedMs);
@@ -478,8 +352,6 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
     if (typeof startedAt === 'number' && startedAt > 0) {
         activity.timestamps = { start: Math.floor(startedAt) };
     }
-    // `assets.largeImage === ''` means "publish no image at all", so it outranks
-    // the dynamic logo and must not fall through to the default asset.
     const imageOff = assets?.largeImage === '';
     const dynamic = imageOff ? undefined : agentImage;
     const largeImage = imageOff ? '' : dynamic?.key || assets?.largeImage || DEFAULT_LARGE_IMAGE;
@@ -490,8 +362,6 @@ export function buildActivity({ state, focus, privacy, startedAt, elapsedMs = 0,
             activity.assets.large_text = clampField(largeText);
         }
     }
-    // A small image needs a large one to sit on: Discord renders it as a badge in
-    // the logo's corner, and on its own it is simply dropped.
     const workingImage = selected && state.panes.get(selected.paneKey)?.state === 'working'
         ? assets?.workingSmallImage : undefined;
     const smallImage = workingImage || assets?.smallImage || '';

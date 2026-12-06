@@ -20,8 +20,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-      # Why: Orca installs the tagged tree as-is. A dist/ that disagrees with
-      # src/ at the tag ships a plugin nobody can reproduce from the sources.
       - name: dist/ is up to date with src/
         run: |
           if ! git diff --quiet -- dist; then
@@ -32,9 +30,6 @@ jobs:
 
       - run: node --test
 
-      # Why: the legacy marketplace index pins an immutable commit, while the
-      # release tag and manifest carry a version. A tag that disagrees with the
-      # manifest version would mislabel the release contents.
       - name: Tag matches the manifest version
         run: |
           tag="${GITHUB_REF_NAME}"

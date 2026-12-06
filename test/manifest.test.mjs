@@ -38,9 +38,6 @@ test('capabilities include required worker access without terminal sending', () 
 })
 
 test('no keybindings are contributed', () => {
-  // A manifest keybinding binds consent to the plugin's file tree and can
-  // disable another plugin's command when a chord collides. Users bind their
-  // own chords under Settings → Shortcuts → Plugins.
   assert.deepEqual(manifest.contributes.keybindings ?? [], [])
 })
 

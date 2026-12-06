@@ -204,8 +204,6 @@ test('working labels rotate at clock boundaries and stop when not working', () =
 })
 
 test('a fleet waiting on the user is not idle', () => {
-  // Orca maps `waiting` and `blocked` alike onto "agent needs user attention",
-  // so a fleet sitting on permission prompts must not read as "Fleet idle".
   const state = createPresenceState()
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'waiting', receivedAt: 1 })
   const summary = summarize(state)
@@ -229,15 +227,12 @@ test('a badge is published only when one is configured, and needs a logo', () =>
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'working', receivedAt: 1 })
   const input = { state, focus: null, privacy: 'minimal' }
 
-  // Nothing configured: the shipped application hosts no badge artwork, so
-  // publishing a key would render an empty square.
   assert.equal(buildActivity(input).assets.small_image, undefined)
 
   const badged = buildActivity({ ...input, assets: { smallImage: 'busy', smallText: 'Fleet busy' } })
   assert.equal(badged.assets.small_image, 'busy')
   assert.equal(badged.assets.small_text, 'Fleet busy')
 
-  // A badge without a logo has nothing to sit on and is dropped.
   const noLogo = buildActivity({ ...input, assets: { largeImage: '', smallImage: 'busy' } })
   assert.equal(noLogo.assets, undefined)
 })
@@ -347,7 +342,6 @@ test('the header cycle walks the presets and reaches "hidden"', () => {
     seen.push(header)
   }
   assert.deepEqual(seen, [...HEADER_PRESETS.slice(1), HEADER_PRESETS[0]])
-  // A hand-written header is not in the cycle, so it restarts from the top.
   assert.equal(nextHeader('My Fleet'), HEADER_PRESETS[0])
 })
 
@@ -447,7 +441,6 @@ test('privacy cycles through every level and returns', () => {
   assert.equal(nextPrivacy('off'), 'full')
 })
 
-// ---------------------------------------------------------------- agent logo
 
 function agentStatus(paneKey, state, receivedAt) {
   return { paneKey, state, receivedAt, worktreeId: null }
@@ -457,7 +450,6 @@ test('an agent identity survives a status update on the same pane', () => {
   const state = createPresenceState()
   applyAgentStatus(state, agentStatus('pane-1', 'working', 1))
   applyAgentIdentities(state, new Map([['pane-1', { agent: 'omp', receivedAt: 1 }]]))
-  // A later status update for the same pane must not clear the identity.
   applyAgentStatus(state, agentStatus('pane-1', 'done', 2))
   assert.equal(state.panes.get('pane-1')?.agent, 'omp')
 })

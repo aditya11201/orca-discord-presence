@@ -71,7 +71,6 @@ test('a focused chat-only workspace resolves to its worktree id through its chat
   assert.equal(resolveChatWorktree(chats, ' Inbox '), 'folder:inbox')
   assert.equal(resolveChatWorktree(chats, 'tautog'), undefined)
   assert.equal(resolveChatWorktree(chats, ''), undefined)
-  // Two workspaces sharing a display name stay unresolved rather than guessed.
   chats.set('structured-agent-session-z:1', { agent: 'claude', orcaSessionId: 'z', worktreeId: 'folder:other', workspace: 'Inbox' })
   assert.equal(resolveChatWorktree(chats, 'Inbox'), undefined)
 })

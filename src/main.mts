@@ -1,14 +1,3 @@
-/**
- * Orca plugin worker entry: mirrors the agent fleet into Discord Rich Presence.
- *
- * Lifetime note, because it shapes everything below: Orca reaps a plugin worker
- * after 5 minutes with no in-flight work (`PLUGIN_WORKER_IDLE_REAP_MS`) and
- * re-forks it on the next event. A worker cannot keep itself alive — only
- * host→worker traffic refreshes the idle clock. So the presence is deliberately
- * *ephemeral*: it appears while the fleet is active, disappears once things have
- * been quiet for a few minutes, and comes back on the next agent event. State
- * survives the gap in plugin storage rather than in memory.
- */
 
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -65,39 +54,24 @@ const execFileAsync = promisify(execFile)
 
 const STORAGE_KEY = 'presence-state'
 const STORAGE_SESSION_KEY = 'session-since'
-/** Pre-session builds keyed the timer on the busy window; adopted once on load. */
 const LEGACY_STORAGE_BUSY_SINCE_KEY = 'busy-since'
 
-/**
- * Default Discord application ID. Public, not an OAuth client secret.
- * Override with `clientId` in plugin settings.
- */
 export const DEFAULT_CLIENT_ID = '1560068042283687946'
 
-/** Coalesce bursts: a single agent transition can fan out several events. */
 const PUBLISH_DEBOUNCE_MS = 1_500
-/** Discord throttles SET_ACTIVITY at roughly 5 calls / 15s; stay well under. */
 const MIN_PUBLISH_INTERVAL_MS = 4_000
 const RECONNECT_DELAYS_MS = [15_000, 30_000, 60_000] as const
-/** Bot lists change rarely and cost one CLI call per bot, so they refresh slower. */
 const BOT_CHATS_INTERVAL_MS = 60_000
 const ORCA_CLI_OPTIONS = { timeout: 5_000, maxBuffer: 8 * 1024 * 1024 } as const
 
-/**
- * `header` and the asset keys are `undefined` when unset so the model can tell
- * "not configured" (take the default) from `""` (deliberately turned off).
- */
 type PluginSettings = {
   enabled: boolean
   privacy: PrivacyLevel
   clientId: string
   header: string | undefined
   assets: PresenceAssets
-  /** Swap the logo for the agent that ran most recently. On by default. */
   dynamicAgentImage: boolean
-  /** Per-agent artwork overrides: asset key or `https://` image URL. */
   agentImages: Record<string, string>
-  /** Directory holding the host's `agent-hooks/` rows; resolved if unset. */
   agentStateDir: string | undefined
 }
 
@@ -106,31 +80,18 @@ export type PresenceStatusReport = {
   privacy: PrivacyLevel
   connected: boolean
   socketPath: string | null
-  /** Whether the configured id matches this fork's default Discord application. */
   usingDefaultApplication: boolean
-  /** The header template as configured — may still hold `{workspace}`. */
   header: string
-  /** The header as published, tokens resolved against the current privacy. */
   headerText: string
-  /** Unix ms Discord's elapsed timer counts from; 0 until the first publish. */
   sessionStartedAt: number
-  /** Art asset key published as the large image; empty when turned off. */
   largeImage: string
-  /** Agent whose logo is published; `null` when the dynamic logo is off/unresolved. */
   agent: string | null
-  /** Art key or URL actually published as the logo. */
   publishedImage: string
-  /** Art asset key published as the badge; empty unless one is configured. */
   smallImage: string
   summary: PresenceSummary
   lastError: string | null
 }
 
-/**
- * Module-scoped because the host ignores whatever `activate` returns and calls
- * the `deactivate` export for teardown — there is nowhere else to hand the
- * runtime across.
- */
 let activeRuntime: PresenceRuntime | null = null
 
 export default function activate(orca: OrcaPluginApi): void {
@@ -140,14 +101,9 @@ export default function activate(orca: OrcaPluginApi): void {
   runtime.start()
 
   orca.commands.register('presence.toggle', () => runtime.toggleEnabled())
-  // Takes a level when the host passes one, and cycles otherwise — same shape
-  // as the header command, for the same reason.
   orca.commands.register('presence.privacy', (args) => runtime.setPrivacy(args))
   orca.commands.register('presence.status', () => runtime.reportStatus())
   orca.commands.register('presence.reconnect', () => runtime.reconnectNow())
-  // Takes the new header as its argument when the host passes one, and cycles
-  // the presets when it does not — Orca has no text-input affordance for
-  // commands, so the cycle is what makes this usable from the palette alone.
   orca.commands.register('presence.header', (args) => runtime.setHeader(args))
   orca.commands.register('presence.logo', () => runtime.toggleDynamicLogo())
 
@@ -159,9 +115,6 @@ export default function activate(orca: OrcaPluginApi): void {
   })
   orca.events.on('agent.status.changed', (payload) => {
     runtime.onEvent((state) => applyAgentStatus(state, payload && { ...payload, worktreeId: payload.workspaceId }))
-    // The event carries no agent identity, so the join runs against the host's
-    // persisted rows on every status change — the moment a new agent speaks up
-    // is exactly when the logo has to move.
     runtime.onEvent((state) => applyAgentIdentities(state, runtime.readIdentities()))
   })
 }
@@ -169,8 +122,6 @@ export default function activate(orca: OrcaPluginApi): void {
 export async function deactivate(): Promise<void> {
   const runtime = activeRuntime
   activeRuntime = null
-  // Clear the status on the way out: a stale "3 agents working" left sitting on
-  // a profile after Orca quits is worse than no presence at all.
   await runtime?.shutdown()
 }
 
@@ -208,25 +159,19 @@ class PresenceRuntime {
   #refreshTimer: NodeJS.Timeout | null = null
   #disposed = false
   #lastError: string | null = null
-  /** Chat panes from `orca agent list`, joined with bot ownership when known. */
   #chatIdentities = new Map<string, AgentIdentity>()
-  /** Last parsed chat rows; also resolve a focused chat-only workspace to its id. */
   #chats = new Map<string, ChatAgent>()
   #botChats: BotChats[] = []
   #botChatsAt = 0
-  /** Set after the first chat-lookup failure so a broken CLI logs once, not every poll. */
   #chatLookupFailed = false
 
   constructor(orca: OrcaPluginApi) {
     this.#orca = orca
-    // Consent is granted per manifest, but a host that narrows a grant should
-    // cost us a skipped call, not a failing one every 30 seconds.
     this.#granted = new Set(orca.grantedCapabilities ?? [])
   }
 
   start(): void {
     void this.#bootstrap()
-    // ponytail: reuse the refresh poll; use a phase timer if exact boundaries matter.
     this.#refreshTimer = setInterval(() => {
       void this.#refreshFocus()
       if (this.#settings.enabled && this.#settings.privacy !== 'off') {
@@ -248,12 +193,6 @@ class PresenceRuntime {
     this.#schedulePublish()
   }
 
-  /**
-   * Orca's plugin API exposes no reliable app-session identity or start time,
-   * so this stamp is persisted and never cleared here. It survives worker
-   * restarts and agent transitions and can continue across Orca restarts; it
-   * does not reliably mark the current app session's start time.
-   */
   #startSession(): void {
     if (this.#sessionSince > 0) {
       return
@@ -270,31 +209,14 @@ class PresenceRuntime {
     return this.#granted.has(capability)
   }
 
-  /**
-   * Agent identities from the host's persisted rows. Public because the event
-   * handlers in `activate()` run outside the class but need the same join.
-   * Returns an empty map whenever the file is missing, oversized or unreadable
-   * — the presence keeps working with the Orca logo in that case.
-   */
   readIdentities(): Map<string, AgentIdentity> {
-    // Why: no `dynamicAgentImage` guard here. Turning the logo off must stop
-    // publishing agent artwork, not stop *learning* which agent each pane runs —
-    // with the guard, a pane's identity never lands in storage, so re-enabling
-    // the logo later shows nothing until a fresh status event happens to arrive.
     const identities = readAgentIdentities({ agentStateDir: this.#settings.agentStateDir })
-    // Chat panes are not in the persisted terminal rows; they fill only the keys
-    // the terminal rows do not already name.
     for (const [paneKey, identity] of this.#chatIdentities) {
       if (!identities.has(paneKey)) identities.set(paneKey, identity)
     }
     return identities
   }
 
-  /**
-   * Refreshes the chat identity cache from the `orca` CLI. Agent chats are listed
-   * on every poll; bot chat lists are refetched at most once a minute. A failure
-   * keeps the previous cache, so a flaky CLI never blanks a known chat.
-   */
   async #refreshChats(): Promise<void> {
     if (this.#disposed || !this.#can('agent:read')) return
     const command = orcaCliCommand()
@@ -325,7 +247,6 @@ class PresenceRuntime {
     }
   }
 
-  /** Logo for the agent that ran most recently, or `undefined` to keep the default. */
   #agentImage(): { key: string; text: string } | undefined {
     if (!this.#settings.dynamicAgentImage) {
       return undefined
@@ -338,8 +259,6 @@ class PresenceRuntime {
       agentImages: this.#settings.agentImages,
       fallbackImage: this.#settings.assets.largeImage ?? DEFAULT_LARGE_IMAGE
     })
-    // The fallback key is what would have been published anyway; publishing it
-    // through this path would only obscure the status report.
     return image.key === (this.#settings.assets.largeImage ?? DEFAULT_LARGE_IMAGE)
       ? undefined
       : image
@@ -402,11 +321,6 @@ class PresenceRuntime {
     }
   }
 
-  /**
-   * Migrates a `busy-since` stamp written by a build whose timer restarted on
-   * every idle→busy transition. Adopting it rather than starting fresh
-   * preserves the existing timestamp across the upgrade.
-   */
   async #adoptLegacySessionSince(): Promise<void> {
     try {
       const legacy = await this.#orca.host.call('storage.get', {
@@ -446,7 +360,6 @@ class PresenceRuntime {
     try {
       next = await this.#orca.host.call('workspace.readContext')
     } catch (error) {
-      // Non-fatal: without focus context the presence falls back to counts only.
       this.#orca.log(`workspace context unavailable: ${describeError(error)}`)
       next = null
     }
@@ -472,25 +385,17 @@ class PresenceRuntime {
       }
     }
     await this.#refreshChats()
-    // Bot and folder workspaces have no terminals, so nothing above can name
-    // their worktree; without an id the focused agent, bot and logo stay unknown.
     if (next && !next.worktreeId) {
       const worktreeId = resolveChatWorktree(this.#chats, next.displayName)
       if (worktreeId) next = { ...next, worktreeId }
     }
     this.#focus = next
-    // The focus poll also refreshes agent identities and bounded OMP progress tails
-    // while the fleet is quiet, so switching panes updates both artwork and status.
-    // It runs regardless of `dynamicAgentImage`: identities are state, not publication.
     this.onEvent((state) => applyAgentIdentities(state, this.readIdentities()))
-    // `workspace.changed` exists, but this manifest doesn't declare it, so
-    // polling is how this worker notices focus changes.
     if (this.#settings.privacy === 'full' && !sameFocus(previous, next)) {
       this.#schedulePublish()
     }
   }
 
-  /** Applies events only after persisted state has loaded or failed to load. */
   onEvent(mutate: (state: PresenceState) => void): void {
     if (this.#disposed) {
       return
@@ -541,8 +446,6 @@ class PresenceRuntime {
       assets: this.#settings.assets,
       agentImage: this.#agentImage()
     })
-    // Why: identical payloads still cost a rate-limit slot, and a fleet can emit
-    // many events that do not change what the status would say.
     const encoded = JSON.stringify(activity)
     if (encoded === this.#lastPayload) {
       return
@@ -627,10 +530,6 @@ class PresenceRuntime {
     return { enabled: this.#settings.enabled }
   }
 
-  /**
-   * Sets the privacy level from the command's argument, or advances the cycle
-   * when the host passes none.
-   */
   async setPrivacy(args?: unknown): Promise<{ privacy: PrivacyLevel }> {
     const requested = readPrivacyArg(args)
     this.#settings.privacy = requested ?? nextPrivacy(this.#settings.privacy)
@@ -645,10 +544,6 @@ class PresenceRuntime {
     return { privacy: this.#settings.privacy }
   }
 
-  /**
-   * Sets the header from the command's argument, or advances the preset cycle
-   * when the host passes none.
-   */
   async setHeader(args?: unknown): Promise<{ header: string; headerText: string }> {
     const requested = readHeaderArg(args)
     const next = requested ?? nextHeader(this.#settings.header ?? DEFAULT_HEADER)
@@ -658,8 +553,6 @@ class PresenceRuntime {
     this.#schedulePublish()
 
     const headerText = this.#renderHeader(next)
-    // Templates and their result differ; showing both is what makes it obvious
-    // that `{workspace}` is empty because privacy is masking it, not broken.
     await this.#notify(
       'Discord Presence',
       next === ''
@@ -671,7 +564,6 @@ class PresenceRuntime {
     return { header: next, headerText }
   }
 
-  /** Disabling agent artwork uses the configured or default image. */
   async toggleDynamicLogo(): Promise<{ dynamicAgentImage: boolean; agent: string | null }> {
     this.#settings.dynamicAgentImage = !this.#settings.dynamicAgentImage
     await this.#saveSetting('dynamicAgentImage', this.#settings.dynamicAgentImage)
@@ -693,15 +585,6 @@ class PresenceRuntime {
     }
   }
 
-  /**
-   * Drops the connection and publishes again straight away.
-   *
-   * The reconnect backoff already recovers on its own, but only while the
-   * worker is alive — Discord started after Orca, or restarted during a quiet
-   * stretch, leaves a reaped worker with nothing to retry. Invoking the command
-   * re-forks the worker, and this makes that fork reconnect now instead of
-   * waiting out the backoff.
-   */
   async reconnectNow(): Promise<PresenceStatusReport> {
     if (this.#reconnectTimer) {
       clearTimeout(this.#reconnectTimer)
@@ -719,7 +602,6 @@ class PresenceRuntime {
   }
 
   async reportStatus(): Promise<PresenceStatusReport> {
-    // Refresh now rather than waiting for the next focus poll.
     await this.#refreshFocus()
     const summary = summarize(this.#state)
     const header = this.#settings.header ?? DEFAULT_HEADER
@@ -736,8 +618,6 @@ class PresenceRuntime {
     const connection = this.#client?.connected
       ? `connected (${this.#client.socketPath})`
       : (this.#lastError ?? 'not connected')
-    // Mirrors what would actually be published, workspace names included — the
-    // point of the command is to show what Discord is being told.
     const body = [
       `${this.#settings.enabled ? 'Enabled' : 'Disabled'} · privacy: ${this.#settings.privacy}`,
       [
@@ -804,7 +684,6 @@ class PresenceRuntime {
     }
   }
 
-  /** Graceful stop: drop the status first, then tear the connection down. */
   async shutdown(): Promise<void> {
     if (this.#disposed) {
       return
@@ -812,7 +691,6 @@ class PresenceRuntime {
     try {
       await this.#clearPresence()
     } catch {
-      // Nothing actionable during teardown.
     }
     this.dispose()
   }
@@ -836,7 +714,6 @@ class PresenceRuntime {
   }
 }
 
-/** Terminals are irrelevant to the card, so they do not make a focus change. */
 function sameFocus(left: WorkspaceContext, right: WorkspaceContext): boolean {
   return (
     (left?.displayName.trim() ?? '') === (right?.displayName.trim() ?? '') &&
@@ -848,7 +725,6 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** A configured id wins; anything blank or non-string falls back to the default. */
 function readClientId(configured: unknown): string {
   if (typeof configured === 'string' && configured.trim().length > 0) {
     return configured.trim()
@@ -856,19 +732,10 @@ function readClientId(configured: unknown): string {
   return DEFAULT_CLIENT_ID
 }
 
-/**
- * Keeps `""` distinct from "absent": a blank string is how the settings file
- * turns the header or the logo off, whereas a missing key takes the default.
- */
 function readOptionalString(configured: unknown): string | undefined {
   return typeof configured === 'string' ? configured.trim() : undefined
 }
 
-/**
- * Privacy level handed to the command. Same shapes as the header argument,
- * since both travel through Orca's `unknown` command argument; anything that
- * is not a known level means "no argument", which cycles instead.
- */
 function readPrivacyArg(args: unknown): PrivacyLevel | undefined {
   if (isPrivacyLevel(args)) {
     return args
@@ -885,11 +752,6 @@ function readPrivacyArg(args: unknown): PrivacyLevel | undefined {
   return undefined
 }
 
-/**
- * Header handed to the command. Accepts a bare string or the object shapes a
- * host or keybinding is likely to send, since Orca's command arguments are
- * `unknown` by contract. `""` is a value, not an absence — it hides the header.
- */
 function readHeaderArg(args: unknown): string | undefined {
   if (typeof args === 'string') {
     return args.trim()
