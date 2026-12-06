@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 export const IPC_INDEX_LIMIT = 10;
 const SANDBOX_SUBDIRS = [
     '',
@@ -28,9 +28,10 @@ export function posixRuntimeBases({ env = {}, uid }) {
 }
 export function candidateSocketPaths({ platform, env = {}, uid }) {
     if (platform === 'win32') {
+        const name = env['DISCORD_IPC_PIPE_NAME'] || 'discord-ipc';
         const pipes = [];
         for (let index = 0; index < IPC_INDEX_LIMIT; index += 1) {
-            pipes.push(`\\\\?\\pipe\\discord-ipc-${index}`);
+            pipes.push(`\\\\?\\pipe\\${name}-${index}`);
         }
         return pipes;
     }
@@ -39,7 +40,7 @@ export function candidateSocketPaths({ platform, env = {}, uid }) {
     for (const base of posixRuntimeBases({ env, uid })) {
         for (const subdir of SANDBOX_SUBDIRS) {
             for (let index = 0; index < IPC_INDEX_LIMIT; index += 1) {
-                const path = join(base, subdir, `discord-ipc-${index}`);
+                const path = posix.join(base, subdir, `discord-ipc-${index}`);
                 if (!seen.has(path)) {
                     seen.add(path);
                     paths.push(path);

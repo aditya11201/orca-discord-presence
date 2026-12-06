@@ -1,12 +1,13 @@
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import activate, { deactivate, DEFAULT_CLIENT_ID } from '../dist/main.mjs'
+import { quiesce, startMockDiscord, until } from './helpers/mock-discord.mjs'
 
 process.env['ORCA_CLI_COMMAND'] = join(tmpdir(), 'orca-cli-absent-for-tests')
 
@@ -558,4 +559,226 @@ test('a pinned logo still learns which agent each pane runs', async () => {
     'identity must still be recorded while the logo is pinned'
   )
   await deactivate()
+})
+
+async function activateWithMockDiscord(t, mockOptions) {
+  const discord = await startMockDiscord(mockOptions)
+  const saved = Object.fromEntries(Object.keys(discord.env).map((key) => [key, process.env[key]]))
+  Object.assign(process.env, discord.env)
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 })
+  const fake = createFakeOrca({
+    settings: { agentStateDir: mkdtempSync(join(tmpdir(), 'presence-rate-')) }
+  })
+  t.after(async () => {
+    await deactivate()
+    mock.timers.reset()
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await discord.close()
+  })
+  activate(fake.orca)
+  await quiesce()
+  const working = (paneKey, state = 'working') => fake.emit('agent.status.changed', {
+    workspaceId: 'w1', paneKey, state, receivedAt: Date.now()
+  })
+  return { discord, fake, working }
+}
+
+async function publishFirstCard({ discord, working }) {
+  await working('p0')
+  mock.timers.tick(1_500)
+  await until(() => discord.activities().length === 1, 'the first card')
+  await quiesce()
+}
+
+test('a burst of agent events reaches Discord as one card carrying the final state', async (t) => {
+  const { discord, working } = await activateWithMockDiscord(t)
+  for (let index = 0; index < 10; index += 1) {
+    await working(`p${index}`)
+    mock.timers.tick(20)
+  }
+  mock.timers.tick(1_299)
+  await quiesce()
+  assert.deepEqual(discord.activities(), [], 'nothing is published before the 1.5 s debounce')
+
+  mock.timers.tick(1)
+  await until(() => discord.activities().length === 1, 'the debounced card')
+  await quiesce()
+  assert.equal(discord.activities().length, 1)
+  assert.match(discord.activities()[0].state, /10\/10 working/)
+})
+
+test('a change right after a publish waits out the 4 s minimum interval', async (t) => {
+  const ctx = await activateWithMockDiscord(t)
+  const { discord, working } = ctx
+  await publishFirstCard(ctx)
+
+  mock.timers.tick(1_000)
+  await working('p0', 'blocked')
+  mock.timers.tick(2_999)
+  await quiesce()
+  assert.equal(discord.activities().length, 1, 'held until 4 s after the previous publish')
+
+  mock.timers.tick(1)
+  await until(() => discord.activities().length === 2, 'the held card')
+  assert.match(discord.activities()[1].state, /1 blocked/)
+})
+
+test('events that leave the card unchanged send nothing to Discord', async (t) => {
+  const ctx = await activateWithMockDiscord(t)
+  const { discord, fake, working } = ctx
+  await publishFirstCard(ctx)
+
+  await working('p0')
+  await fake.emit('workspace.created', { workspaceId: 'w9', path: '/repos/other-project', branch: 'main' })
+  mock.timers.tick(4_000)
+  await quiesce()
+  assert.equal(discord.activities().length, 1)
+
+  await working('p0', 'waiting')
+  mock.timers.tick(4_000)
+  await until(() => discord.activities().length === 2, 'the changed card')
+  assert.match(discord.activities()[1].state, /1 waiting/)
+})
+
+test('privacy off clears the Discord card and minimal brings the same card back', async (t) => {
+  const ctx = await activateWithMockDiscord(t)
+  const { discord, fake } = ctx
+  await publishFirstCard(ctx)
+  const card = discord.activities()[0]
+
+  await fake.invoke('presence.privacy', 'off')
+  await until(() => discord.activities().length === 2, 'the cleared card')
+  assert.equal(discord.activities()[1], null)
+
+  await fake.invoke('presence.privacy', 'minimal')
+  mock.timers.tick(3_999)
+  await quiesce()
+  assert.equal(discord.activities().length, 2)
+  mock.timers.tick(1)
+  await until(() => discord.activities().length === 3, 'the restored card')
+  assert.deepEqual(discord.activities()[2], card)
+})
+
+test('after Discord restarts the runtime reconnects and republishes the card', async (t) => {
+  const ctx = await activateWithMockDiscord(t)
+  const { discord } = ctx
+  await publishFirstCard(ctx)
+  const card = discord.activities()[0]
+
+  await discord.stop()
+  await quiesce()
+  await discord.restart()
+  mock.timers.tick(15_000)
+  await quiesce()
+  mock.timers.tick(1_500)
+  await until(() => discord.activities().length === 2, 'the republished card')
+  assert.equal(discord.handshakes().length, 2)
+  assert.equal(discord.activities()[1].details, card.details)
+  assert.match(discord.activities()[1].state, /1\/1 working/)
+})
+
+test('deactivating while Discord is still handshaking closes the late connection', async (t) => {
+  const { discord, working } = await activateWithMockDiscord(t, { holdReady: true })
+  await working('p0')
+  mock.timers.tick(1_500)
+  await until(() => discord.handshakes().length === 1, 'the handshake')
+  assert.equal(discord.connections(), 1)
+
+  await deactivate()
+  discord.releaseReady()
+  await until(() => discord.connections() === 0, 'the plugin to close the late connection')
+  assert.deepEqual(discord.activities(), [])
+})
+
+async function useFakeOrcaCli(t, mode) {
+  const discord = await startMockDiscord()
+  const dir = mkdtempSync(join(tmpdir(), 'fake-orca-'))
+  const pids = join(dir, 'pids')
+  writeFileSync(pids, '')
+  const preload = fileURLToPath(new URL('./helpers/fake-orca.cjs', import.meta.url)).replaceAll('\\', '/')
+  const next = {
+    ...discord.env,
+    ORCA_CLI_COMMAND: process.execPath,
+    NODE_OPTIONS: `--require "${preload}"`,
+    FAKE_ORCA_MODE: mode,
+    FAKE_ORCA_PIDS: pids
+  }
+  const saved = Object.fromEntries(Object.keys(next).map((key) => [key, process.env[key]]))
+  Object.assign(process.env, next)
+  const spawned = () => readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number)
+  t.after(async () => {
+    await deactivate()
+    await discord.close()
+    for (const pid of spawned()) {
+      try { process.kill(pid) } catch {}
+    }
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  return { discord, spawned, setMode: (value) => { process.env.FAKE_ORCA_MODE = value } }
+}
+
+function agentStateDirWithTerminalPane() {
+  const dir = mkdtempSync(join(tmpdir(), 'presence-cli-'))
+  mkdirSync(join(dir, 'agent-hooks'), { recursive: true })
+  writeFileSync(join(dir, 'agent-hooks', 'last-status.json'), JSON.stringify({
+    version: 2,
+    entries: { p1: { payload: { agentType: 'codex', state: 'working', receivedAt: 1 } } }
+  }))
+  return dir
+}
+
+async function emitTerminalThenChat(fake) {
+  const now = Date.now()
+  await fake.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p1', state: 'working', receivedAt: now })
+  await fake.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'chat-1', state: 'working', receivedAt: now + 1 })
+}
+
+for (const [mode, expected] of [['ok', 'claude'], ['garbage', 'codex'], ['fail', 'codex']]) {
+  test(`orca CLI reply "${mode}" names the latest agent ${expected}`, async (t) => {
+    await useFakeOrcaCli(t, mode)
+    const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
+    await activate(fake.orca)
+    await until(
+      () => fake.calls.some((call) => call.method === 'storage.set' && call.params.key === 'presence-state'),
+      'bootstrap to finish its CLI lookups'
+    )
+    await emitTerminalThenChat(fake)
+
+    const status = await fake.invoke('presence.status')
+    assert.equal(status.agent, expected)
+    assert.equal(status.summary.working, 2)
+    assert.equal(
+      fake.logs.some((line) => line.startsWith('chat identity lookup unavailable')),
+      mode !== 'ok'
+    )
+  })
+}
+
+test('a hung orca CLI is killed at the 5 s timeout and the worker keeps going', { timeout: 15_000 }, async (t) => {
+  const cli = await useFakeOrcaCli(t, 'hang')
+  const { discord } = cli
+  const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
+  await activate(fake.orca)
+  await until(() => cli.spawned().length === 1, 'the CLI to start')
+  const [pid] = cli.spawned()
+  assert.doesNotThrow(() => process.kill(pid, 0), 'the hung CLI is alive before the timeout')
+
+  await emitTerminalThenChat(fake)
+  await until(
+    () => fake.logs.some((line) => line.startsWith('chat identity lookup unavailable')),
+    'the CLI timeout', 8_000
+  )
+  assert.ok(discord.activities().length > 0, 'the worker kept publishing while the CLI hung')
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+
+  cli.setMode('garbage')
+  const status = await fake.invoke('presence.status')
+  assert.equal(status.agent, 'codex')
+  assert.equal(status.summary.working, 2)
 })

@@ -8,6 +8,7 @@ import {
   OP
 } from '../dist/lib/discord-ipc.mjs'
 import { candidateSocketPaths, posixRuntimeBases } from '../dist/lib/socket-path.mjs'
+import { rawFrame } from './helpers/mock-discord.mjs'
 import {
   applyAgentIdentities,
   applyAgentStatus,
@@ -82,6 +83,19 @@ test('decoder rejects an implausible frame length instead of buffering forever',
   assert.throws(() => decode(bogus), /refusing frame/)
 })
 
+test('decoder rejects a negative frame length', () => {
+  assert.throws(() => createFrameDecoder()(rawFrame(OP.FRAME, -8)), Error)
+})
+
+test('decoder rejects a frame whose payload is not JSON', () => {
+  assert.throws(() => createFrameDecoder()(rawFrame(OP.FRAME, 9, '{not json')), Error)
+})
+
+test('decoder hands an unknown opcode to the client instead of rejecting it', () => {
+  const frames = createFrameDecoder()(rawFrame(99, 8, '{"x":1} '))
+  assert.deepEqual(frames, [{ op: 99, data: { x: 1 } }])
+})
+
 test('linux runtime bases include the uid path even without XDG_RUNTIME_DIR', () => {
   const bases = posixRuntimeBases({ env: { TMPDIR: '/tmp' }, uid: 1000 })
   assert.ok(bases.includes('/run/user/1000'), `missing uid base: ${bases.join(', ')}`)
@@ -98,6 +112,14 @@ test('windows candidates are named pipes', () => {
   const paths = candidateSocketPaths({ platform: 'win32' })
   assert.equal(paths.length, 10)
   assert.equal(paths[0], '\\\\?\\pipe\\discord-ipc-0')
+})
+
+test('a pipe name override moves every windows candidate off the real Discord pipe', () => {
+  const paths = candidateSocketPaths({ platform: 'win32', env: { DISCORD_IPC_PIPE_NAME: 'presence-test' } })
+  assert.equal(paths.length, 10)
+  assert.equal(paths[0], '\\\\?\\pipe\\presence-test-0')
+  assert.equal(paths[9], '\\\\?\\pipe\\presence-test-9')
+  assert.ok(paths.every((path) => !path.includes('discord-ipc')))
 })
 
 test('summarize counts panes by state and distinct busy worktrees', () => {
@@ -689,4 +711,39 @@ test('bot name survives serializeState/deserializeState round-trip', () => {
   assert.equal(restored.panes.get('structured-agent-session-s1:p1').bot, 'Inbox')
   const bare = deserializeState({ panes: { 'a:b': { state: 'done', bot: 42 } } })
   assert.equal('bot' in bare.panes.get('a:b'), false)
+})
+
+const CANARIES = ['secret-bank-api', 'feat/nda-client', 'SalaryBot', 'Running prod migration']
+const squash = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+function canaryScenario({ bot }) {
+  const state = createPresenceState()
+  applyWorktreeCreated(state, { worktreeId: 'w1', path: '/repos/secret-bank-api', branch: 'feat/nda-client' })
+  applyAgentStatus(state, { paneKey: 'p1', worktreeId: 'w1', state: 'working', receivedAt: 1 })
+  applyAgentIdentities(state, new Map([['p1', {
+    agent: 'claude', receivedAt: 1, progress: 'Running prod migration', ...(bot ? { bot: 'SalaryBot' } : {})
+  }]]))
+  return {
+    state,
+    focus: { displayName: 'secret-bank-api', branch: 'feat/nda-client', worktreeId: 'w1', terminals: [] },
+    header: '{workspace} · {branch}'
+  }
+}
+
+test('privacy canary: minimal and off publish no project, branch, bot, or tool progress', () => {
+  const scenarios = [canaryScenario({ bot: false }), canaryScenario({ bot: true })]
+  const published = (privacy) => scenarios
+    .map((scenario) => JSON.stringify(buildActivity({ ...scenario, privacy }) ?? null))
+    .join('\n')
+
+  const full = published('full')
+  for (const token of CANARIES) {
+    assert.ok(squash(full).includes(squash(token)), `full privacy must carry ${token}, or the canary proves nothing: ${full}`)
+  }
+  for (const privacy of ['minimal', 'off']) {
+    const output = published(privacy)
+    for (const token of CANARIES) {
+      assert.ok(!squash(output).includes(squash(token)), `${privacy} leaked ${token}: ${output}`)
+    }
+  }
 })

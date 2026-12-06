@@ -53,7 +53,7 @@ test('resolveUserDataDir follows the platform conventions', () => {
   )
   assert.equal(
     resolveUserDataDir('win32', { USERPROFILE: 'C:\\Users\\someone' }),
-    join('C:\\Users\\someone', 'AppData', 'Roaming', 'Orca')
+    'C:\\Users\\someone\\AppData\\Roaming\\Orca'
   )
   assert.equal(resolveUserDataDir('linux', { HOME: '/home/someone' }), '/home/someone/.config/Orca')
   assert.equal(
@@ -221,7 +221,7 @@ test('readAgentImages keeps only usable entries', () => {
 })
 
 test('resolveAgentStateFile joins the host state path', () => {
-  assert.equal(resolveAgentStateFile('/custom'), '/custom/agent-hooks/last-status.json')
+  assert.equal(resolveAgentStateFile('/custom'), join('/custom', 'agent-hooks', 'last-status.json'))
   const home = process.env['HOME']
   if (process.platform === 'darwin' && typeof home === 'string' && home) {
     assert.equal(
@@ -340,4 +340,46 @@ test('OpenCode progress comes from the running tool title in its session store',
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('OMP progress reads a 128 KiB tail that starts inside a multi-byte character', async (t) => {
+  const { rmSync } = await import('node:fs')
+  const dir = mkdtempSync(join(tmpdir(), 'omp-tail-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const transcriptPath = join(dir, 'session.jsonl')
+  const marker = (time, intent) => JSON.stringify({
+    type: 'custom', customType: 'tool_execution_start', timestamp: new Date(time).toISOString(), data: { intent }
+  })
+  const filler = (pad) => JSON.stringify({ type: 'message', text: 'a'.repeat(pad) + 'é'.repeat(2_000) })
+  const head = Array.from({ length: 40 }, () => filler(0))
+  const cut = marker(4000, '🚀'.repeat(25_000))
+  const tail = (pad) => [marker(2000, 'Fresh label'), filler(pad),
+    ...Array.from({ length: 14 }, () => filler(0)), marker(1000, 'Old turn label')]
+
+  let content
+  let offset
+  for (let pad = 0; pad < 4; pad += 1) {
+    content = Buffer.from([...head, cut, ...tail(pad)].join('\n'), 'utf8')
+    offset = content.length - 128 * 1024
+    if ((content[offset] & 0xc0) === 0x80) break
+  }
+  const cutStart = Buffer.byteLength([...head, ''].join('\n'))
+  assert.ok(content.length > 290 * 1024, `transcript is ${content.length} bytes`)
+  assert.equal(content[offset] & 0xc0, 0x80, 'the tail must start on a UTF-8 continuation byte')
+  assert.ok(offset > cutStart && offset < cutStart + Buffer.byteLength(cut), 'the cut must land in the fresh marker line')
+  writeFileSync(transcriptPath, content)
+
+  const entry = {
+    payload: { agentType: 'omp', state: 'working' },
+    receivedAt: 5000, turnStartedAt: 1500, providerSession: { transcriptPath }
+  }
+  writeStatusFile(dir, { pane: entry })
+  const read = () => readAgentIdentities({ agentStateDir: dir }).get('pane')
+  assert.equal(read().agent, 'omp')
+  assert.equal(read().progress, 'Fresh label')
+
+  entry.turnStartedAt = 2500
+  writeStatusFile(dir, { pane: entry })
+  assert.equal(read().agent, 'omp')
+  assert.equal(read().progress, undefined, 'stale markers and the cut line must not surface')
 })
