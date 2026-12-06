@@ -679,3 +679,89 @@ test('after Discord restarts the runtime reconnects and republishes the card', a
   assert.equal(discord.activities()[1].details, card.details)
   assert.match(discord.activities()[1].state, /1\/1 working/)
 })
+
+function useFakeOrcaCli(t, mode) {
+  const dir = mkdtempSync(join(tmpdir(), 'fake-orca-'))
+  const pids = join(dir, 'pids')
+  writeFileSync(pids, '')
+  const preload = fileURLToPath(new URL('./helpers/fake-orca.cjs', import.meta.url)).replaceAll('\\', '/')
+  const next = {
+    ORCA_CLI_COMMAND: process.execPath,
+    NODE_OPTIONS: `--require "${preload}"`,
+    FAKE_ORCA_MODE: mode,
+    FAKE_ORCA_PIDS: pids
+  }
+  const saved = Object.fromEntries(Object.keys(next).map((key) => [key, process.env[key]]))
+  Object.assign(process.env, next)
+  const spawned = () => readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number)
+  t.after(() => {
+    for (const pid of spawned()) {
+      try { process.kill(pid) } catch {}
+    }
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  return { spawned, setMode: (value) => { process.env.FAKE_ORCA_MODE = value } }
+}
+
+function agentStateDirWithTerminalPane() {
+  const dir = mkdtempSync(join(tmpdir(), 'presence-cli-'))
+  mkdirSync(join(dir, 'agent-hooks'), { recursive: true })
+  writeFileSync(join(dir, 'agent-hooks', 'last-status.json'), JSON.stringify({
+    version: 2,
+    entries: { p1: { payload: { agentType: 'codex', state: 'working', receivedAt: 1 } } }
+  }))
+  return dir
+}
+
+async function emitTerminalThenChat(fake) {
+  const now = Date.now()
+  await fake.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p1', state: 'working', receivedAt: now })
+  await fake.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'chat-1', state: 'working', receivedAt: now + 1 })
+}
+
+for (const [mode, expected] of [['ok', 'claude'], ['garbage', 'codex'], ['fail', 'codex']]) {
+  test(`orca CLI reply "${mode}" names the latest agent ${expected}`, async (t) => {
+    useFakeOrcaCli(t, mode)
+    const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
+    t.after(() => deactivate())
+    await activate(fake.orca)
+    await until(
+      () => fake.calls.some((call) => call.method === 'storage.set' && call.params.key === 'presence-state'),
+      'bootstrap to finish its CLI lookups'
+    )
+    await emitTerminalThenChat(fake)
+
+    const status = await fake.invoke('presence.status')
+    assert.equal(status.agent, expected)
+    assert.equal(status.summary.working, 2)
+    assert.equal(
+      fake.logs.some((line) => line.startsWith('chat identity lookup unavailable')),
+      mode !== 'ok'
+    )
+  })
+}
+
+test('a hung orca CLI is killed at the 5 s timeout and the worker keeps going', { timeout: 15_000 }, async (t) => {
+  const cli = useFakeOrcaCli(t, 'hang')
+  const fake = createFakeOrca({ settings: { agentStateDir: agentStateDirWithTerminalPane() } })
+  t.after(() => deactivate())
+  await activate(fake.orca)
+  await until(() => cli.spawned().length === 1, 'the CLI to start')
+  const [pid] = cli.spawned()
+  assert.doesNotThrow(() => process.kill(pid, 0), 'the hung CLI is alive before the timeout')
+
+  await emitTerminalThenChat(fake)
+  await until(
+    () => fake.logs.some((line) => line.startsWith('chat identity lookup unavailable')),
+    'the CLI timeout', 8_000
+  )
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+
+  cli.setMode('garbage')
+  const status = await fake.invoke('presence.status')
+  assert.equal(status.agent, 'codex')
+  assert.equal(status.summary.working, 2)
+})
