@@ -50,9 +50,10 @@ export function candidateSocketPaths({
   uid
 }: SocketProbeOptions): string[] {
   if (platform === 'win32') {
+    const name = env['DISCORD_IPC_PIPE_NAME'] || 'discord-ipc'
     const pipes: string[] = []
     for (let index = 0; index < IPC_INDEX_LIMIT; index += 1) {
-      pipes.push(`\\\\?\\pipe\\discord-ipc-${index}`)
+      pipes.push(`\\\\?\\pipe\\${name}-${index}`)
     }
     return pipes
   }

@@ -100,6 +100,14 @@ test('windows candidates are named pipes', () => {
   assert.equal(paths[0], '\\\\?\\pipe\\discord-ipc-0')
 })
 
+test('a pipe name override moves every windows candidate off the real Discord pipe', () => {
+  const paths = candidateSocketPaths({ platform: 'win32', env: { DISCORD_IPC_PIPE_NAME: 'presence-test' } })
+  assert.equal(paths.length, 10)
+  assert.equal(paths[0], '\\\\?\\pipe\\presence-test-0')
+  assert.equal(paths[9], '\\\\?\\pipe\\presence-test-9')
+  assert.ok(paths.every((path) => !path.includes('discord-ipc')))
+})
+
 test('summarize counts panes by state and distinct busy worktrees', () => {
   const state = createPresenceState()
   applyAgentStatus(state, { paneKey: 'a', worktreeId: 'w1', state: 'working', receivedAt: 1 })
